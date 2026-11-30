@@ -10,6 +10,7 @@ export interface RoomItem {
   description: string | null;
   cover_image: string | null;
   environment_images: string[] | null;
+  tags: string[] | null;
   address: string;
   latitude: number | null;
   longitude: number | null;
@@ -41,6 +42,7 @@ export interface RoomFormParams {
   description?: string | null;
   cover_image?: string | null;
   environment_images?: string[];
+  tags?: string[];
   business_hours?: string | null;
   city_id?: number | null;
   room_type?: RoomType;
@@ -56,6 +58,7 @@ export interface RoomUpdateParams {
   description?: string | null;
   cover_image?: string | null;
   environment_images?: string[];
+  tags?: string[];
   business_hours?: string | null;
   city_id?: number | null;
   room_type?: RoomType;

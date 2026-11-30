@@ -76,6 +76,24 @@
                 />
               </n-form-item-gi>
             </n-grid>
+            <n-form-item label="学习室标签" :show-feedback="false" class="mt-2">
+              <div class="w-full">
+                <n-select
+                  v-model:value="formValues.tags"
+                  :options="roomTagOptions"
+                  multiple
+                  filterable
+                  tag
+                  clearable
+                  :max-tag-count="8"
+                  placeholder="选择或输入标签，最多 5 个"
+                  @update:value="handleTagsChange"
+                />
+                <n-text depth="3" class="text-xs mt-2 block">
+                  最多选择 5 个标签，可自定义输入，保存后展示在学习室详情页
+                </n-text>
+              </div>
+            </n-form-item>
           </n-card>
 
           <!-- 地址定位 -->
@@ -317,6 +335,7 @@
     city_id: number | null;
     room_type: RoomType;
     min_price: number;
+    tags: string[];
   }
 
   const route = useRoute();
@@ -350,9 +369,15 @@
     city_id: null,
     room_type: 'study',
     min_price: 0,
+    tags: [],
   });
   const environmentImages = ref<string[]>([]);
   const isPublished = ref(true);
+
+  const MAX_ROOM_TAGS = 5;
+  const roomTagOptions = ['静音区', '键盘区', 'VIP区', '免费WiFi', '充电插座', '独立书桌', '储物柜'].map(
+    (value) => ({ label: value, value })
+  );
 
   const TENCENT_MAP_KEY = String(import.meta.env.VITE_TENCENT_MAP_KEY || '').trim();
   const mapKeyConfigured = computed(() => Boolean(TENCENT_MAP_KEY));
@@ -445,6 +470,7 @@
       formValues.city_id = detail.city_id;
       formValues.room_type = detail.room_type;
       formValues.min_price = Number(detail.min_price ?? 0);
+      formValues.tags = [...(detail.tags ?? [])];
       environmentImages.value = [...(detail.environment_images ?? [])];
       isPublished.value = detail.status === 'open';
     } catch (error) {
@@ -509,6 +535,16 @@
 
   function removeEnvironmentImage(index: number) {
     environmentImages.value.splice(index, 1);
+  }
+
+  function handleTagsChange(value: string[]) {
+    const cleaned = value.map((tag) => tag.trim()).filter(Boolean);
+    if (cleaned.length > MAX_ROOM_TAGS) {
+      window['$message']?.warning(`最多选择 ${MAX_ROOM_TAGS} 个标签`);
+      formValues.tags = cleaned.slice(0, MAX_ROOM_TAGS);
+    } else {
+      formValues.tags = cleaned;
+    }
   }
 
   // 手动修改地址后旧坐标失效，交由保存时的地理编码重新解析
@@ -1031,6 +1067,7 @@
         description: formValues.description || '',
         cover_image: formValues.cover_image || '',
         environment_images: environmentImages.value,
+        tags: formValues.tags,
         business_hours: formValues.business_hours || '',
         city_id: formValues.city_id,
         room_type: formValues.room_type,

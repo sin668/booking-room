@@ -539,13 +539,10 @@ export default {
     },
 
     roomTags() {
-      return [
-        { label: '静音区', tone: 'tag-blue' },
-        { label: '键盘区', tone: 'tag-blue' },
-        { label: 'VIP区', tone: 'tag-blue' },
-        { label: '免费WiFi', tone: 'tag-green' },
-        { label: '充电插座', tone: 'tag-orange' },
-      ]
+      // 标签由后台学习室编辑页配置，按序循环配色
+      const tags = Array.isArray(this.room.tags) ? this.room.tags : []
+      const tones = ['tag-blue', 'tag-green', 'tag-orange']
+      return tags.map((label, index) => ({ label, tone: tones[index % tones.length] }))
     },
 
     seatStats() {

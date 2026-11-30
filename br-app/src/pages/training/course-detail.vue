@@ -296,6 +296,7 @@ import { buildStarChars, formatRelativeDay } from '@/utils/formatters'
 import { followCourse, isCourseFollowed, unfollowCourse } from '@/services/followedCourses'
 import { ensureLogin } from '@/utils/auth'
 import { openCSChat } from '@/utils/customerService'
+import { getWindowInfo } from '@/utils/systemInfo'
 
 export default {
   data() {
@@ -342,8 +343,7 @@ export default {
   },
 
   onLoad(options) {
-    const sysInfo = uni.getSystemInfoSync()
-    this.statusBarHeight = sysInfo.statusBarHeight || 0
+    this.statusBarHeight = getWindowInfo().statusBarHeight || 0
     if (options.course_id) {
       this.courseId = Number(options.course_id)
       this.isFav = isCourseFollowed(this.courseId)

@@ -410,6 +410,7 @@ import { isLoggedIn, ensureLogin } from '@/utils/auth'
 import { openCSChat } from '@/utils/customerService'
 import { formatDistance, haversineDistance } from '@/utils/distance'
 import { sendNotification } from '@/utils/notification'
+import { getWindowInfo } from '@/utils/systemInfo'
 
 const SCHEDULE_TRUNCATE_THRESHOLD = 12
 const ARRIVAL_REMINDER_DISTANCE_METERS = 500
@@ -572,8 +573,7 @@ export default {
   },
 
   onLoad(options) {
-    const sysInfo = uni.getSystemInfoSync()
-    this.statusBarHeight = sysInfo.statusBarHeight || 0
+    this.statusBarHeight = getWindowInfo().statusBarHeight || 0
 
     if (options.room_id) {
       this.roomId = options.room_id

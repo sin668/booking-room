@@ -27,6 +27,7 @@
 <script lang="ts" setup>
 import { ref, onMounted } from '../../../adapter-vue';
 import { isH5 } from '../../../utils/env';
+import { getWindowInfo } from '@/utils/systemInfo';
 
 interface Props {
   title?: string;
@@ -44,8 +45,7 @@ onMounted(() => {
   if (isH5) {
     statusBarHeight.value = 0;
   } else {
-    const sysInfo = uni.getSystemInfoSync();
-    statusBarHeight.value = sysInfo.statusBarHeight;
+    statusBarHeight.value = getWindowInfo().statusBarHeight;
   }
 });
 </script>

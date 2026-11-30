@@ -222,6 +222,7 @@ import { buildStarChars, formatRelativeDay } from '@/utils/formatters'
 import { followTeacher, unfollowTeacher, isTeacherFollowed } from '@/pages-sub/services/followedTeachers'
 import { ensureLogin } from '@/utils/auth'
 import { openCSChat } from '@/utils/customerService'
+import { getWindowInfo } from '@/utils/systemInfo'
 
 export default {
   data() {
@@ -262,8 +263,7 @@ export default {
   },
 
   onLoad(options) {
-    const sysInfo = uni.getSystemInfoSync()
-    this.statusBarHeight = sysInfo.statusBarHeight || 0
+    this.statusBarHeight = getWindowInfo().statusBarHeight || 0
 
     if (options.teacher_id) {
       this.teacherId = Number(options.teacher_id)

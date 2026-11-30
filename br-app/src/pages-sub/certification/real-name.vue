@@ -46,6 +46,7 @@
 
 <script>
 import { submitRealNameCertification } from '@/api/certification'
+import { getWindowInfo } from '@/utils/systemInfo'
 
 export default {
   data() {
@@ -59,8 +60,7 @@ export default {
     }
   },
   onLoad() {
-    const sysInfo = uni.getSystemInfoSync()
-    this.statusBarHeight = sysInfo.statusBarHeight || 0
+    this.statusBarHeight = getWindowInfo().statusBarHeight || 0
   },
   methods: {
     async handleSubmit() {

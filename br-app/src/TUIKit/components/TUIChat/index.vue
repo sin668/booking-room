@@ -89,6 +89,7 @@ import MultipleSelectPanel from './mulitple-select-panel/index.vue';
 import Forward from './forward/index.vue';
 import MessageInputToolbar from './message-input-toolbar/index.vue';
 import { isPC, isWeChat, isUniFrameWork, isMobile, isApp } from '../../utils/env';
+import { getWindowInfo } from '@/utils/systemInfo';
 import { ToolbarDisplayType } from '../../interface';
 import TUIChatConfig from './config';
 
@@ -176,8 +177,7 @@ const headerExtensionList = ref<ExtensionInfo[]>([]);
 const featureConfig = TUIChatConfig.getFeatureConfig();
 const keywordHight = ref(0);
 
-const systemInfo = uni.getSystemInfoSync();
-const screenHeight = systemInfo.screenHeight;
+const screenHeight = getWindowInfo().screenHeight;
 
 const windowResizeCallback = (res) => {
   const value = screenHeight - res.size.windowHeight;

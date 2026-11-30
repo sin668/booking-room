@@ -157,6 +157,7 @@ import { ensureIM, getIMLastError } from '@/utils/im'
 import { followRoom, unfollowRoom, getFollowedRooms } from '@/api/roomFollows'
 import { openCSChat } from '@/utils/customerService'
 import { ensureLogin, isLoggedIn } from '@/utils/auth'
+import { getWindowInfo } from '@/utils/systemInfo'
 
 const TYPE_META = {
   tutor: { label: '家教', icon: 'icon-graduation-cap', role: '个人家教' },
@@ -199,8 +200,7 @@ export default {
   },
 
   onLoad(options) {
-    const sysInfo = uni.getSystemInfoSync()
-    this.statusBarHeight = sysInfo.statusBarHeight || 0
+    this.statusBarHeight = getWindowInfo().statusBarHeight || 0
     const query = options || {}
     this.listingId = query.id ? Number(query.id) : null
     if (!this.listingId) {

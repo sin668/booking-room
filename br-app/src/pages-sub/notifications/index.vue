@@ -221,6 +221,7 @@ import { isLoggedIn } from '@/utils/auth'
 import { formatNotificationTime } from '@/utils/formatters'
 import { ensureIM } from '@/utils/im'
 import { transformEmojiKeys } from '../utils/emoji'
+import { getWindowInfo } from '@/utils/systemInfo'
 
 const PAGE_SIZE = 20
 const CONVERSATION_TAB = 'conversation'
@@ -235,8 +236,7 @@ const tabs = [
   })),
 ]
 
-const systemInfo = uni.getSystemInfoSync()
-const statusBarHeight = systemInfo.statusBarHeight || 0
+const statusBarHeight = getWindowInfo().statusBarHeight || 0
 
 const currentType = ref('all')
 const notifications = ref([])

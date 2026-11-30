@@ -146,6 +146,7 @@
 <script>
 import { getUserCertifications } from '@/api/certification'
 import { isLoggedIn, ensureLogin } from '@/utils/auth'
+import { getWindowInfo } from '@/utils/systemInfo'
 
 export default {
   data() {
@@ -170,8 +171,7 @@ export default {
   },
   onShow() {
     if (!ensureLogin()) return
-    const sysInfo = uni.getSystemInfoSync()
-    this.statusBarHeight = sysInfo.statusBarHeight || 0
+    this.statusBarHeight = getWindowInfo().statusBarHeight || 0
     this.loadCertifications()
   },
   methods: {

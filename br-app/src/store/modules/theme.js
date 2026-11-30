@@ -14,7 +14,11 @@ function applyNativeTheme(isDark) {
   const front = isDark ? '#ffffff' : '#000000'
   const background = isDark ? '#0F1115' : '#F5F6FA'
   try {
-    uni.setNavigationBarColor({ frontColor: front, backgroundColor: background })
+    uni.setNavigationBarColor({
+      frontColor: front,
+      backgroundColor: background,
+      fail: () => {},
+    })
   } catch {
     // 部分页面使用自定义导航栏，原生接口失败不影响主题
   }
@@ -23,6 +27,7 @@ function applyNativeTheme(isDark) {
       backgroundColor: background,
       backgroundColorTop: background,
       backgroundColorBottom: background,
+      fail: () => {},
     })
   } catch {
     // H5 不支持窗口背景色
@@ -33,6 +38,8 @@ function applyNativeTheme(isDark) {
       selectedColor: isDark ? '#8FA6FF' : '#4F6EF7',
       backgroundColor: isDark ? '#1A1D24' : '#ffffff',
       borderStyle: isDark ? 'black' : 'white',
+      // 非 tabBar 页面调用会异步失败，需显式提供 fail 回调避免未捕获异常
+      fail: () => {},
     })
   } catch {
     // 非 tabBar 页面或平台不支持时忽略

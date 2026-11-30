@@ -259,6 +259,7 @@ import { useCityStore } from '@/store/modules/city'
 import { getAllFollowedCategories } from '@/services/followedRooms'
 import { formatRoomMinPrice } from '@/utils/formatters'
 import { isLoggedIn } from '@/utils/auth'
+import { getWindowInfo } from '@/utils/systemInfo'
 
 const REAL_ROOM_COVERS = [
   'https://images.unsplash.com/photo-1497366216548-37526070297c?w=720&h=520&fit=crop&q=85',
@@ -294,8 +295,7 @@ export default {
     this.loadData()
   },
   onLoad() {
-    const sysInfo = uni.getSystemInfoSync()
-    this.statusBarHeight = sysInfo.statusBarHeight || 0
+    this.statusBarHeight = getWindowInfo().statusBarHeight || 0
   },
   onHide() {
     this.unwatchIMUnread()

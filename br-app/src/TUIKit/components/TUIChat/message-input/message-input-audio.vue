@@ -52,6 +52,7 @@ import { Toast, TOAST_TYPE } from '../../common/Toast/index';
 import { throttle } from '../../../utils/lodash';
 import { isEnabledMessageReadReceiptGlobal } from '../utils/utils';
 import { getIMLastUploadError } from '@/utils/im';
+import { getDeviceInfo } from '@/utils/systemInfo';
 import { InputDisplayType } from '../../../interface';
 // #ifdef APP-PLUS
 import {
@@ -163,9 +164,9 @@ async function handlePermissionCheck(onAuthorized: () => void) {
 async function getRecordPermissionStatus(): Promise<MicPermissionStatus> {
 
   // #ifdef APP-PLUS
-  const systemInfo = uni.getSystemInfoSync();
+  const deviceInfo = getDeviceInfo();
 
-  if (systemInfo.platform === 'android') {
+  if (deviceInfo.platform === 'android') {
     // Android 端：使用 requestAndroidPermission 检查权限
     try {
       const checkResult = checkPermissionStatusInApp('RECORD');
@@ -204,7 +205,7 @@ async function getRecordPermissionStatus(): Promise<MicPermissionStatus> {
       console.error('[Audio] Android: 获取权限状态失败:', error);
       return MicPermissionStatus.UNKNOWN;
     }
-  } else if (systemInfo.platform === 'ios') {
+  } else if (deviceInfo.platform === 'ios') {
     try {
       const hasPermission = judgeIosPermissionRecord();
 
@@ -261,9 +262,9 @@ async function getRecordPermissionStatus(): Promise<MicPermissionStatus> {
 async function requestMicrophonePermission(): Promise<boolean> {
 
   // #ifdef APP-PLUS
-  const systemInfo = uni.getSystemInfoSync();
+  const deviceInfo = getDeviceInfo();
 
-  if (systemInfo.platform === 'android') {
+  if (deviceInfo.platform === 'android') {
     const result = await requestAndroidPermission('android.permission.RECORD_AUDIO');
 
     if (result === 1) {
@@ -273,7 +274,7 @@ async function requestMicrophonePermission(): Promise<boolean> {
     } else {
       return false;
     }
-  } else if (systemInfo.platform === 'ios') {
+  } else if (deviceInfo.platform === 'ios') {
     return new Promise((resolve) => {
       try {
         const AVAudioSession = plus.ios.importClass('AVAudioSession');
@@ -323,10 +324,10 @@ function openAppPermissionSetting() {
 function showDeniedAlwaysDialog() {
   let message = '';
   // #ifdef APP-PLUS
-  const systemInfo = uni.getSystemInfoSync();
-  if (systemInfo.platform === 'android') {
+  const deviceInfo = getDeviceInfo();
+  if (deviceInfo.platform === 'android') {
     message = TUITranslateService.t('TUIChat.麦克风权限已被拒绝，请前往"设置 → 应用信息 → 权限"中开启麦克风权限');
-  } else if (systemInfo.platform === 'ios') {
+  } else if (deviceInfo.platform === 'ios') {
     message = TUITranslateService.t('TUIChat.麦克风权限已被拒绝，请前往"设置 → 隐私 → 麦克风"中开启权限');
   }
   // #endif

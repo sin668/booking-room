@@ -207,6 +207,7 @@ import { uploadImage } from '@/pages-sub/api/upload'
 import { ensureLogin } from '@/utils/auth'
 import { formatErrorDetail } from '@/utils/formatters'
 import { useCityStore } from '@/store/modules/city'
+import { getWindowInfo } from '@/utils/systemInfo'
 
 const MAX_IMAGES = 3
 const SUBJECTS = ['英语', '数学', '物理', '化学', '语文', '编程', '钢琴', '美术', '其他']
@@ -307,8 +308,7 @@ export default {
 
   async onLoad(options) {
     if (!ensureLogin()) return
-    const sysInfo = uni.getSystemInfoSync()
-    this.statusBarHeight = sysInfo.statusBarHeight || 0
+    this.statusBarHeight = getWindowInfo().statusBarHeight || 0
     
     const query = options || {}
     if (query.id) {

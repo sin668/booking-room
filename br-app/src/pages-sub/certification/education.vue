@@ -78,6 +78,7 @@
 <script>
 import { getUserCertifications, submitEducationCertification } from '@/api/certification'
 import { uploadImage } from '@/pages-sub/api/upload'
+import { getWindowInfo } from '@/utils/systemInfo'
 
 export default {
   data() {
@@ -101,8 +102,7 @@ export default {
     }
   },
   onLoad() {
-    const sysInfo = uni.getSystemInfoSync()
-    this.statusBarHeight = sysInfo.statusBarHeight || 0
+    this.statusBarHeight = getWindowInfo().statusBarHeight || 0
     this.loadExistingData()
   },
   methods: {

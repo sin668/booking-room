@@ -3,19 +3,13 @@
     <!-- 自定义导航栏 -->
     <view class="nav-overlay">
       <view :style="{ height: statusBarHeight + 'px' }" />
-      <view class="nav-bar">
+      <view class="nav-bar" :style="navBarStyle">
         <view class="nav-btn" @tap="onBack">
           <view class="nav-chevron" />
         </view>
         <view class="nav-placeholder" />
-        <view class="nav-btn" @tap="onShare">
-          <view class="nav-share">
-            <view class="nav-share-dot top" />
-            <view class="nav-share-dot left" />
-            <view class="nav-share-dot right" />
-            <view class="nav-share-line one" />
-            <view class="nav-share-line two" />
-          </view>
+        <view class="nav-share-btn" @tap="openShare">
+          <view class="icon icon-share nav-share-icon" />
         </view>
       </view>
     </view>
@@ -286,6 +280,13 @@
         <text class="book-btn-text">立即预约</text>
       </view>
     </view>
+
+    <DetailShareSheet
+      :visible="shareVisible"
+      :title="course.name || '课程详情'"
+      :status-bar-height="statusBarHeight"
+      @close="shareVisible = false"
+    />
   </view>
 </template>
 
@@ -296,12 +297,17 @@ import { buildStarChars, formatRelativeDay } from '@/utils/formatters'
 import { followCourse, isCourseFollowed, unfollowCourse } from '@/services/followedCourses'
 import { ensureLogin } from '@/utils/auth'
 import { openCSChat } from '@/utils/customerService'
-import { getWindowInfo } from '@/utils/systemInfo'
+import { getNavBarMetrics } from '@/utils/systemInfo'
+import DetailShareSheet from '@/components/DetailShareSheet.vue'
 
 export default {
+  components: { DetailShareSheet },
   data() {
     return {
       statusBarHeight: 0,
+      navPaddingRight: 0,
+      navBarHeight: 0,
+      shareVisible: false,
       courseId: null,
       course: {},
       teacher: null,
@@ -318,6 +324,17 @@ export default {
   },
 
   computed: {
+    navBarStyle() {
+      const style = {}
+      if (this.navPaddingRight) style.paddingRight = this.navPaddingRight + 'px'
+      if (this.navBarHeight) style.height = this.navBarHeight + 'px'
+      return style
+    },
+
+    sharePath() {
+      return `/pages/training/course-detail?course_id=${this.courseId}`
+    },
+
     // 均分与条数取自概览接口：course schema 不返回 review_count，
     // 且只应统计已通过审核的评价，course.rating 的口径与之不一致
     reviewAverageText() {
@@ -343,12 +360,36 @@ export default {
   },
 
   onLoad(options) {
-    this.statusBarHeight = getWindowInfo().statusBarHeight || 0
+    const nav = getNavBarMetrics()
+    this.statusBarHeight = nav.statusBarHeight
+    this.navPaddingRight = nav.paddingRight
+    this.navBarHeight = nav.barHeight
+
+    // #ifdef MP-WEIXIN
+    uni.showShareMenu({ withShareTicket: false, menus: ['shareAppMessage', 'shareTimeline'] })
+    // #endif
+
     if (options.course_id) {
       this.courseId = Number(options.course_id)
       this.isFav = isCourseFollowed(this.courseId)
       this.loadCourseDetail()
       this.loadReviews()
+    }
+  },
+
+  onShareAppMessage() {
+    return {
+      title: `${this.course.name || '课程详情'}｜去静界`,
+      path: this.sharePath,
+      imageUrl: this.heroImage || '',
+    }
+  },
+
+  onShareTimeline() {
+    return {
+      title: `${this.course.name || '课程详情'}｜去静界`,
+      query: `course_id=${this.courseId || ''}`,
+      imageUrl: this.heroImage || '',
     }
   },
 
@@ -408,8 +449,8 @@ export default {
       uni.navigateBack()
     },
 
-    onShare() {
-      // placeholder
+    openShare() {
+      this.shareVisible = true
     },
 
     async onToggleFav() {
@@ -494,61 +535,41 @@ export default {
   padding: 0 28rpx;
 }
 
-.nav-btn {
+.nav-btn,
+.nav-share-btn {
+  flex-shrink: 0;
+  box-sizing: border-box;
   width: 72rpx;
   height: 72rpx;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.28);
-  border: 1rpx solid rgba(255, 255, 255, 0.5);
-  backdrop-filter: blur(12px);
+  background: $surface;
+  border: 1rpx solid $border-soft;
+  backdrop-filter: blur(18px) saturate(160%);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8rpx 24rpx rgba(35, 41, 68, 0.16);
+  box-shadow: 0 10rpx 26rpx rgba(20, 26, 50, 0.16);
+  transition: transform 0.18s ease;
 }
 
-.nav-btn:active {
-  transform: scale(0.96);
+.nav-btn:active,
+.nav-share-btn:active {
+  transform: scale(0.94);
 }
 
 .nav-chevron {
   width: 20rpx;
   height: 20rpx;
-  border-left: 4rpx solid $white;
-  border-bottom: 4rpx solid $white;
+  border-left: 4rpx solid $text-primary;
+  border-bottom: 4rpx solid $text-primary;
   transform: rotate(45deg);
   margin-left: 8rpx;
 }
 
-.nav-share {
-  position: relative;
-  width: 34rpx;
-  height: 34rpx;
+.nav-share-icon {
+  font-size: 34rpx;
+  color: $text-primary;
 }
-
-.nav-share-dot {
-  position: absolute;
-  width: 10rpx;
-  height: 10rpx;
-  border-radius: 50%;
-  background: $surface;
-}
-
-.nav-share-dot.top { top: 0; right: 2rpx; }
-.nav-share-dot.left { left: 2rpx; bottom: 4rpx; }
-.nav-share-dot.right { right: 0; bottom: 2rpx; }
-
-.nav-share-line {
-  position: absolute;
-  height: 3rpx;
-  width: 22rpx;
-  border-radius: 3rpx;
-  background: $surface;
-  transform-origin: left center;
-}
-
-.nav-share-line.one { left: 9rpx; top: 12rpx; transform: rotate(152deg); }
-.nav-share-line.two { left: 11rpx; top: 24rpx; transform: rotate(12deg); }
 
 .nav-placeholder {
   flex: 1;

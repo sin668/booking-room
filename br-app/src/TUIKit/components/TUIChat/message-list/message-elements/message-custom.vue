@@ -120,13 +120,16 @@ const openLink = (url: any) => {
 <style lang="scss" scoped>
 @use "../../../../assets/styles/common";
 
+/* #ifndef MP */
 a {
   color: #679ce1;
 }
+/* #endif */
 
 .custom {
   font-size: 14px;
 
+  /* #ifndef MP */
   h1 {
     font-size: 14px;
     color: #000;
@@ -137,12 +140,15 @@ a {
   p {
     font-size: 14px;
   }
+  /* #endif */
 
   .evaluate {
+    /* #ifndef MP */
     ul {
       display: flex;
       padding: 10px 0;
     }
+    /* #endif */
 
     &-list {
       display: flex;
@@ -157,6 +163,7 @@ a {
   .order {
     display: flex;
 
+    /* #ifndef MP */
     main {
       padding-left: 5px;
 
@@ -182,6 +189,7 @@ a {
       width: 67px;
       height: 67px;
     }
+    /* #endif */
   }
 }
 </style>

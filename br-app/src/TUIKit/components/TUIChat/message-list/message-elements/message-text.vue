@@ -83,9 +83,9 @@ watch(
     processedContent.value = processedContent.value.map((item: TextItem) => {
       // handle custom emoji
       if (item.name === 'img' && item?.type === 'custom') {
+        // 未配置自定义表情资源时忽略该表情，避免渲染空图片并告警
         if (!CUSTOM_BASIC_EMOJI_URL) {
-          console.warn('CUSTOM_BASIC_EMOJI_URL is required for custom emoji.');
-          return item;
+          return [];
         }
         if (!item.emojiKey || !CUSTOM_BASIC_EMOJI_URL_MAPPING[item.emojiKey]) {
           console.warn('emojiKey is required for custom emoji.');

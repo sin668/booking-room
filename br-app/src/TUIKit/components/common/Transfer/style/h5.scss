@@ -52,10 +52,12 @@
         top: 0;
         padding: 0 18px;
 
+        /* #ifndef MP */
         input {
           border-radius: 5px;
           font-size: 14px;
         }
+        /* #endif */
       }
 
       &-uniapp-input {

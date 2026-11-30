@@ -84,6 +84,7 @@
         <!-- 登录按钮 -->
         <button
           class="btn-primary"
+          :class="{ 'is-disabled': loginLoading }"
           :loading="loginLoading"
           :disabled="loginLoading"
           @tap="handleLogin"
@@ -270,6 +271,7 @@
         <!-- 注册按钮 -->
         <button
           class="btn-primary"
+          :class="{ 'is-disabled': regLoading }"
           :loading="regLoading"
           :disabled="regLoading"
           @tap="handleRegister"
@@ -984,7 +986,7 @@ function openAgreement(type) {
   transform: scale(0.98);
   box-shadow: 0 4rpx 12rpx rgba(79, 110, 247, 0.25);
 }
-.btn-primary[disabled] {
+.btn-primary.is-disabled {
   opacity: 0.6;
 }
 

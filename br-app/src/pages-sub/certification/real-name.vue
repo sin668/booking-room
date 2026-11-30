@@ -37,7 +37,7 @@
         <text class="tip-text">实名认证是所有用户必须完成的认证，用于保障平台安全</text>
       </view>
 
-      <button class="submit-btn" @tap="handleSubmit" :disabled="submitting">
+      <button class="submit-btn" :class="{ 'is-disabled': submitting }" @tap="handleSubmit" :disabled="submitting">
         {{ submitting ? '提交中...' : '提交认证' }}
       </button>
     </scroll-view>
@@ -231,7 +231,7 @@ export default {
   border: none;
 }
 
-.submit-btn[disabled] {
+.submit-btn.is-disabled {
   opacity: 0.6;
 }
 </style>

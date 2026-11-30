@@ -86,8 +86,10 @@
     font-size: 12px;
     text-align: center;
 
+    /* #ifndef MP */
     a {
       display: inline-block;
     }
+    /* #endif */
   }
 }

@@ -9,9 +9,11 @@
   .image-dialog {
     background: rgba(0, 0, 0, 0.6);
 
+    /* #ifndef MP */
     header {
       background: rgba(0,0,0,0.49);
     }
+    /* #endif */
   }
 }
 
@@ -24,9 +26,11 @@
     background: #FFF;
 
     .input {
+      /* #ifndef MP */
       input {
         background: #F4F5F9;
       }
+      /* #endif */
     }
   }
 }

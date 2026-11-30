@@ -1,3 +1,5 @@
+/* #ifndef MP */
+/* 小程序组件 wxss 不允许标签选择器，且小程序节点为 view/text/image，标签样式无意义 */
 body, div, ul, ol, dt, dd, li, dl, h1, h2, h3, h4, p {
   margin:0;
   padding:0;
@@ -19,6 +21,7 @@ body {
   color:#000;
   background:#FFF;
 }
+/* #endif */
 
 .clear {
   clear:both;
@@ -28,6 +31,7 @@ body {
   margin-top:-1px;
 }
 
+/* #ifndef MP */
 a {
   color:#000;
   text-decoration:none;
@@ -45,6 +49,7 @@ input, textarea {
 input:focus, input:active, textarea:focus, textarea:active {
   outline: none;
 }
+/* #endif */
 
 .chat-aside {
   position: absolute;

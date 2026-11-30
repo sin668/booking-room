@@ -68,7 +68,7 @@
         <text class="tip-text">完成学历认证后，您可以发布家教信息。请确保信息真实有效。</text>
       </view>
 
-      <button class="submit-btn" @tap="handleSubmit" :disabled="submitting">
+      <button class="submit-btn" :class="{ 'is-disabled': submitting }" @tap="handleSubmit" :disabled="submitting">
         {{ submitting ? '提交中...' : '提交认证' }}
       </button>
     </scroll-view>
@@ -395,7 +395,7 @@ export default {
   border: none;
 }
 
-.submit-btn[disabled] {
+.submit-btn.is-disabled {
   opacity: 0.6;
 }
 </style>

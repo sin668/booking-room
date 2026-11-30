@@ -25,9 +25,8 @@ const url = ref(props.content.url);
 
 onMounted(() => {
   if (props.content.type === 'custom') {
-    if (!CUSTOM_BIG_EMOJI_URL) {
-      console.warn('CUSTOM_BIG_EMOJI_URL is required for custom emoji, please check your CUSTOM_BIG_EMOJI_URL.');
-    } else {
+    // 未配置自定义大表情资源时保留原地址，不输出告警
+    if (CUSTOM_BIG_EMOJI_URL) {
       url.value = CUSTOM_BIG_EMOJI_URL + props.content.name;
     }
   }

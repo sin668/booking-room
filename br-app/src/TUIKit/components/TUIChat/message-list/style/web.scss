@@ -24,10 +24,12 @@
       text-align: justify;
       font-size: 12px;
 
+      /* #ifndef MP */
       a {
         color: #006eff;
         float: right;
       }
+      /* #endif */
     }
 
     .tui-chat-application-tips {
@@ -152,6 +154,7 @@
   top: 63px;
   left: 0;
 
+  /* #ifndef MP */
   header {
     display: flex;
     justify-content: flex-end;
@@ -159,6 +162,7 @@
     box-sizing: border-box;
     padding: 10px;
   }
+  /* #endif */
 }
 
 ::-webkit-scrollbar {

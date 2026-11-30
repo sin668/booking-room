@@ -74,7 +74,7 @@
             confirm-type="done"
             :disabled="isPaymentActive"
           />
-          <button class="promo-btn" :disabled="isPaymentActive" @tap="redeemPromoCode">
+          <button class="promo-btn" :class="{ 'is-disabled': isPaymentActive }" :disabled="isPaymentActive" @tap="redeemPromoCode">
             兑换
           </button>
         </view>
@@ -85,7 +85,7 @@
     </scroll-view>
 
     <view class="bottom-bar">
-      <button class="recharge-btn" :disabled="isPaymentActive" @tap="handleRecharge">
+      <button class="recharge-btn" :class="{ 'is-disabled': isPaymentActive }" :disabled="isPaymentActive" @tap="handleRecharge">
         {{ paymentButtonText }}
       </button>
     </view>
@@ -625,8 +625,8 @@ export default {
   border: none;
 }
 
-.promo-btn[disabled],
-.recharge-btn[disabled] {
+.promo-btn.is-disabled,
+.recharge-btn.is-disabled {
   opacity: 0.62;
 }
 

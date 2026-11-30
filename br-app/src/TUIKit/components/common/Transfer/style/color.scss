@@ -12,6 +12,7 @@
     color: #000;
     letter-spacing: 0;
 
+    /* #ifndef MP */
     input {
       background: #FFF;
       border: 1px solid #DEE0E3;
@@ -19,6 +20,7 @@
       color: #8F959E;
       letter-spacing: 0;
     }
+    /* #endif */
   }
 
   .transfer-list {

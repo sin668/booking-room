@@ -13,9 +13,11 @@
     font-weight: 500;
     color: #999;
 
+    /* #ifndef MP */
     a {
       color: #006eff;
     }
+    /* #endif */
   }
 
   &-content {
@@ -39,11 +41,13 @@
       .evaluate-main-content {
         background: #fff;
 
+        /* #ifndef MP */
         p {
           a {
             color: #3370ff;
           }
         }
+        /* #endif */
 
         .close {
           font-family: PingFangSC-Regular;

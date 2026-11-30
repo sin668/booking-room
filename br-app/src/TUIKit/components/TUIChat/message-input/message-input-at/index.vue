@@ -275,6 +275,7 @@ const handleMemberName = (item: any) => {
     }
   }
 
+  /* #ifndef MP */
   span {
     font-family: PingFangSC-Regular;
     font-weight: 400;
@@ -283,6 +284,7 @@ const handleMemberName = (item: any) => {
     letter-spacing: 0;
     padding: 5px;
   }
+  /* #endif */
 
   &-body {
     height: 30px;
@@ -369,6 +371,7 @@ const handleMemberName = (item: any) => {
       &-body {
         padding: 10px;
 
+        /* #ifndef MP */
         img {
           width: 26px;
           height: 26px;
@@ -377,6 +380,7 @@ const handleMemberName = (item: any) => {
         span {
           font-size: 14px;
         }
+        /* #endif */
       }
 
       &-loading {

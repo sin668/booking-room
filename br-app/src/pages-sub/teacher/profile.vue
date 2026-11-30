@@ -7,10 +7,6 @@
         <view class="nav-btn" @tap="onBack">
           <view class="nav-chevron" />
         </view>
-        <view class="nav-placeholder" />
-        <view class="nav-btn" @tap="onToggleFav">
-          <text :class="['nav-heart', { active: isFav }]">♥</text>
-        </view>
       </view>
     </view>
 
@@ -427,42 +423,36 @@ export default {
   align-items: center;
   justify-content: space-between;
   height: 88rpx;
-  padding: 0 16rpx;
+  padding: 0 28rpx;
 }
 
 .nav-btn {
+  flex-shrink: 0;
+  box-sizing: border-box;
   width: 72rpx;
   height: 72rpx;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(10rpx);
+  background: $surface;
+  border: 1rpx solid $border-soft;
+  backdrop-filter: blur(18px) saturate(160%);
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 10rpx 26rpx rgba(20, 26, 50, 0.16);
+  transition: transform 0.18s ease;
+}
+
+.nav-btn:active {
+  transform: scale(0.94);
 }
 
 .nav-chevron {
-  width: 16rpx;
-  height: 16rpx;
-  border-left: 4rpx solid $white;
-  border-bottom: 4rpx solid $white;
+  width: 20rpx;
+  height: 20rpx;
+  border-left: 4rpx solid $text-primary;
+  border-bottom: 4rpx solid $text-primary;
   transform: rotate(45deg);
-  margin-left: 6rpx;
-}
-
-.nav-placeholder {
-  flex: 1;
-}
-
-.nav-heart {
-  font-size: 40rpx;
-  color: $white;
-  -webkit-text-stroke: 2rpx rgba(255, 255, 255, 0.5);
-}
-
-.nav-heart.active {
-  color: $danger;
-  -webkit-text-stroke-color: $danger;
+  margin-left: 8rpx;
 }
 
 /* === Hero 区 === */

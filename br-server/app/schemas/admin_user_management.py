@@ -38,6 +38,8 @@ class AdminUserListItem(BaseModel):
     avatar: str | None = None
     created_at: datetime
     roles: list[AdminRoleSummary] = []
+    balance: Decimal = Decimal("0")
+    points: int = 0
     booking_count: int = 0
     coupon_count: int = 0
 

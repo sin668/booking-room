@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 from app.core.im import to_im_user_id
 from app.models.admin_role import AdminRole, admin_user_roles
 from app.models.booking import Booking
+from app.models.checkin import UserCheckinStats
 from app.models.coupon import UserCoupon
 from app.models.user import User
 from app.schemas.admin_auth import AdminRoleSummary
@@ -59,6 +60,16 @@ class AdminUserService:
         users = list((await self._db.execute(stmt)).scalars().all())
 
         # Build items with booking/coupon counts
+        user_ids = [u.id for u in users]
+        points_map: dict = {}
+        if user_ids:
+            rows = (await self._db.execute(
+                select(UserCheckinStats.user_id, UserCheckinStats.points).where(
+                    UserCheckinStats.user_id.in_(user_ids)
+                )
+            )).all()
+            points_map = {row[0]: row[1] for row in rows}
+
         items = []
         for user in users:
             booking_count = await self._count_bookings(user.id)
@@ -75,6 +86,8 @@ class AdminUserService:
                 avatar=user.avatar,
                 created_at=user.created_at,
                 roles=[AdminRoleSummary(id=r.id, name=r.name, code=r.code) for r in user.roles],
+                balance=user.balance,
+                points=points_map.get(user.id, 0),
                 booking_count=booking_count,
                 coupon_count=coupon_count,
             ))

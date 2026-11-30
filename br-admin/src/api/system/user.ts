@@ -86,6 +86,8 @@ export interface UserListItem {
   avatar: string | null;
   created_at: string;
   roles: AdminRoleSummary[];
+  balance: number;
+  points: number;
   booking_count: number;
   coupon_count: number;
 }

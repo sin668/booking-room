@@ -36,15 +36,6 @@ export const columns = [
     },
   },
   {
-    title: '邮箱',
-    key: 'email',
-    width: 180,
-    ellipsis: { tooltip: true },
-    render(row) {
-      return row.email || '-';
-    },
-  },
-  {
     title: '用户来源',
     key: 'user_source',
     width: 100,
@@ -104,6 +95,19 @@ export const columns = [
         )
       );
     },
+  },
+  {
+    title: '钱包余额',
+    key: 'balance',
+    width: 100,
+    render(row) {
+      return `¥${row.balance ?? 0}`;
+    },
+  },
+  {
+    title: '积分',
+    key: 'points',
+    width: 80,
   },
   {
     title: '预约数',

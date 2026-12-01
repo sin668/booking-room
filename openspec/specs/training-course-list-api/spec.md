@@ -2,9 +2,7 @@
 
 ## Purpose
 培训课程列表 API 提供培训室列表和分类课程列表的查询接口，支撑 br-app 培训课程列表页面的数据展示，包括培训室附带的热门推荐课程。
-
 ## Requirements
-
 ### Requirement: Teacher database model
 
 系统 SHALL 创建 `teachers` 表，包含字段：`id`（主键，自增）、`name`（VARCHAR(50)，教师姓名，非空）、`avatar`（VARCHAR(512)，教师头像 URL，可空）、`title`（VARCHAR(50)，职称/头衔，可空，如 "考研政治 · 8年教龄"）、`rating`（DECIMAL(3,1)，评分，默认 0.0）、`created_at`、`updated_at`。
@@ -44,8 +42,7 @@
 - **THEN** 记录成功创建，`teacher_id` 为 null
 
 ### Requirement: List training rooms API
-
-系统 SHALL 提供 `GET /api/v1/training/rooms` 接口，返回 `room_type` 为 `training` 或 `comprehensive` 的培训室分页列表。支持查询参数 `page`（默认 1）、`page_size`（默认 10，最大 50）、`city_id`（可选）。仅返回 `status=open` 的培训室。每个培训室附带最多 3 条 `is_hot=true` 的热门推荐课程。
+系统 SHALL 提供 `GET /api/v1/training/rooms` 接口，返回 `room_type` 为 `training` 或 `comprehensive` 的培训室分页列表。支持查询参数 `page`（默认 1）、`page_size`（默认 10，最大 50）、`city_id`（可选）。仅返回 `status=open` 的培训室。每个培训室附带最多 3 条 `is_hot=true` 的热门推荐课程，并包含 `tags`（字符串数组或 null，房间标签）字段。
 
 #### Scenario: Successful list request with default pagination
 
@@ -74,6 +71,16 @@
 - **GIVEN** 一间 room_type 为 study 的自习室，status=open
 - **WHEN** 客户端发送 `GET /api/v1/training/rooms`
 - **THEN** 该自习室不出现在返回结果中
+
+#### Scenario: Training room response includes tags
+- **GIVEN** 一间培训室的标签为 ["多媒体", "小班"]
+- **WHEN** 客户端发送 `GET /api/v1/training/rooms`
+- **THEN** 该培训室 item 的 `tags` 为 ["多媒体", "小班"]
+
+#### Scenario: Training room without tags
+- **GIVEN** 一间培训室的标签未配置
+- **WHEN** 客户端发送 `GET /api/v1/training/rooms`
+- **THEN** 该培训室 item 的 `tags` 为 null
 
 ### Requirement: List training courses API
 
@@ -153,3 +160,22 @@
 - **GIVEN** 课程 `tags` 字段值为 null
 - **WHEN** 客户端请求课程列表
 - **THEN** 该课程的 `tags` 字段返回为空数组 `[]`
+
+### Requirement: 培训室列表卡片数据展示
+培训室列表页（`pages/training/index.vue`）卡片展示的标签与评分 SHALL 以后端返回数据为准：`tags` 为空或缺失时标签行不渲染，`rating` 缺失时评分位置留空，不使用硬编码标签池或固定默认评分。
+
+#### Scenario: 标签来自后端
+- **GIVEN** 后端返回某培训室 `tags=["多媒体", "小班", "1对1"]`
+- **WHEN** 列表渲染该卡片
+- **THEN** 标签行展示"多媒体""小班""1对1"
+
+#### Scenario: 无标签时不渲染标签行
+- **GIVEN** 后端返回某培训室 `tags=null`
+- **WHEN** 列表渲染该卡片
+- **THEN** 卡片不展示标签行，不出现轮询生成的硬编码标签
+
+#### Scenario: 评分缺失时留空
+- **GIVEN** 后端返回某培训室 `rating` 缺失
+- **WHEN** 列表渲染该卡片
+- **THEN** 评分位置留空，不显示硬编码的"5.0"
+

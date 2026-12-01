@@ -1,5 +1,9 @@
 # Delta: study-room-list
 
+## Purpose
+
+自习室列表 API 与自习室/综合室列表页展示规范：定义列表响应字段（含可用座位数）、城市过滤口径，以及列表排序选项与"数据以后端为准、缺失留空"的卡片展示口径。
+
 ## MODIFIED Requirements
 
 ### Requirement: Study room response schema
@@ -8,6 +12,10 @@
 #### Scenario: Response field validation
 - **WHEN** 客户端请求自习室列表
 - **THEN** 每个 item 包含 `id`、`name`、`description`、`cover_image`、`address`、`business_hours`、`status`、`min_price`、`city_id`、`city_name`、`latitude`、`longitude`、`tags`、`room_type`、`available_seats` 字段，类型符合规范
+
+#### Scenario: Room without city
+- **WHEN** 客户端请求包含 `city_id=null` 的自习室
+- **THEN** 该 item 的 `city_id` 为 null，`city_name` 为 null
 
 #### Scenario: Room with available seats
 - **GIVEN** 一间自习室有 3 个 status=available 的座位

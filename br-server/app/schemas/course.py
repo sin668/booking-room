@@ -53,6 +53,7 @@ class TrainingRoomResponse(BaseModel):
     room_type: str
     min_price: Decimal
     rating: Decimal
+    tags: list[str] | None = None
     hot_courses: list[HotCourseItem] = []
 
     model_config = ConfigDict(from_attributes=True)

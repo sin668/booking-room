@@ -143,7 +143,7 @@
                 <text
                   v-for="tag in roomTags(room)"
                   :key="tag"
-                  :class="['room-tag', tag === '在线选座' ? 'accent' : '']"
+                  class="room-tag"
                 >{{ tag }}</text>
               </view>
               <text class="room-price">
@@ -167,6 +167,7 @@
 <script>
 import { getRooms } from '@/api/rooms'
 import { useCityStore } from '@/store/modules/city'
+import { haversineDistance, formatDistance } from '@/utils/distance'
 
 const REAL_ROOM_COVERS = [
   'https://images.unsplash.com/photo-1497366216548-37526070297c?w=720&h=520&fit=crop&q=85',
@@ -180,7 +181,6 @@ const FILTERS = [
   { label: '附近优先', value: 'nearby' },
   { label: '空座优先', value: 'available' },
   { label: '价格友好', value: 'price' },
-  { label: '安静环境', value: 'quiet' },
 ]
 
 export default {
@@ -197,6 +197,8 @@ export default {
       filters: FILTERS,
       searchKeyword: '',
       searchTimer: null,
+      userLocation: null,
+      locationRequested: false,
     }
   },
 
@@ -245,14 +247,12 @@ export default {
       if (this.selectedFilter === 'available') {
         return rooms.sort((a, b) => this.seatSortValue(b) - this.seatSortValue(a))
       }
-      if (this.selectedFilter === 'quiet') {
-        return rooms.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hans-CN'))
-      }
-      return rooms.sort((a, b) => this.distanceSortValue(a) - this.distanceSortValue(b))
+      return rooms.sort((a, b) => this.nearbySortValue(a) - this.nearbySortValue(b))
     },
   },
 
   onShow() {
+    this.ensureUserLocation()
     const cityChanged = this.lastCityId !== this.currentCityId
     if (this.rooms.length === 0 || cityChanged) {
       this.loadRooms(true)
@@ -260,45 +260,78 @@ export default {
   },
 
   methods: {
+    ensureUserLocation() {
+      if (this.locationRequested) return
+      this.locationRequested = true
+      uni.getLocation({
+        type: 'gcj02',
+        success: (location) => {
+          this.userLocation = {
+            latitude: location.latitude,
+            longitude: location.longitude,
+          }
+        },
+        fail: () => {
+          this.userLocation = null
+        },
+      })
+    },
+
+    distanceMeters(room) {
+      if (!this.userLocation || !room) return null
+      const latitude = Number(room.latitude)
+      const longitude = Number(room.longitude)
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude === 0 ||
+        longitude === 0
+      ) {
+        return null
+      }
+      return haversineDistance(
+        this.userLocation.latitude,
+        this.userLocation.longitude,
+        latitude,
+        longitude
+      )
+    },
+
+    nearbySortValue(room) {
+      const meters = this.distanceMeters(room)
+      return meters === null ? Number.MAX_SAFE_INTEGER : meters
+    },
     roomCover(room, index = 0) {
       if (room.cover_image) return room.cover_image
       const key = Number(room.id || index)
       return REAL_ROOM_COVERS[key % REAL_ROOM_COVERS.length]
     },
 
-    roomDistance(room, index = 0) {
-      if (room.distance) return room.distance
-      return index === 0 ? '附近' : '门店'
-    },
-
-    distanceSortValue(room) {
-      if (room.distance_value !== undefined) return Number(room.distance_value)
-      if (typeof room.distance === 'number') return room.distance
-      const parsed = Number(String(room.distance || '').replace('km', ''))
-      if (!Number.isNaN(parsed) && parsed > 0) return parsed
-      return Number.MAX_SAFE_INTEGER
+    roomDistance(room) {
+      return formatDistance(this.distanceMeters(room))
     },
 
     roomHours(room) {
       if (room.business_hours) return room.business_hours.replace('营业时间 ', '')
-      return room.status === 'open' ? '营业中' : '休息中'
+      return ''
     },
 
     roomSeatHint(room) {
-      if (room.available_seats !== undefined) return `${room.available_seats}座`
-      return '可选座'
+      if (room.available_seats !== undefined && room.available_seats !== null) {
+        return `${room.available_seats}座`
+      }
+      return ''
     },
 
     seatSortValue(room) {
-      if (room.available_seats !== undefined) return Number(room.available_seats)
+      if (room.available_seats !== undefined && room.available_seats !== null) {
+        return Number(room.available_seats)
+      }
       return -1
     },
 
     roomTags(room) {
-      const tags = ['在线选座', '静音区']
-      if (Number(room.min_price || 0) <= 8) tags.push('高性价比')
-      else tags.push('环境优选')
-      return tags
+      return Array.isArray(room.tags) ? room.tags : []
     },
 
     async loadRooms(reset = false) {

@@ -130,7 +130,7 @@
                   <view class="room-rating-row">
                     <view class="rating-wrap">
                       <view class="icon icon-star star-icon" />
-                      <text class="rating-text">{{ room.rating || '5.0' }}</text>
+                      <text class="rating-text">{{ roomRating(room) }}</text>
                     </view>
                     <text v-if="room.business_hours" class="room-hours">{{ room.business_hours }}</text>
                   </view>
@@ -341,14 +341,6 @@ const REAL_ROOM_COVERS = [
   'https://images.unsplash.com/photo-1568665630394-8f679e2c7a4f?w=400&h=500&fit=crop&q=85',
 ]
 
-const ROOM_TAG_POOL = [
-  ['多媒体', '小班', '1对1'],
-  ['投影', '大班', '空调'],
-  ['一对一', '隔音', 'WiFi'],
-  ['多媒体', '小班', '空调'],
-  ['投影', '1对1', 'WiFi'],
-]
-
 const ACCENT_TAGS = ['1对1', '一对一', '多媒体']
 
 const activeTab = ref('all')
@@ -428,10 +420,13 @@ function previewRoomCover(room, index) {
   })
 }
 
-function roomTags(room, index = 0) {
-  if (room.tags && Array.isArray(room.tags)) return room.tags
-  const key = Number(room.id || index)
-  return ROOM_TAG_POOL[key % ROOM_TAG_POOL.length]
+function roomTags(room) {
+  return Array.isArray(room.tags) ? room.tags : []
+}
+
+function roomRating(room) {
+  if (room.rating === undefined || room.rating === null) return ''
+  return room.rating
 }
 
 function isAccentTag(tag) {

@@ -74,3 +74,24 @@ class TestListStudyRooms:
         result = await study_room_service.list_study_rooms(db_session)
         assert result.total == 0
         assert result.items == []
+
+    @pytest.mark.asyncio
+    async def test_available_seats(self, db_session: AsyncSession, seed_study_rooms):
+        """available_seats counts seats with status=available; rooms without seats get None."""
+        from app.models.seat import Seat
+
+        rooms = (
+            await db_session.execute(StudyRoom.__table__.select().where(StudyRoom.status == "open").order_by(StudyRoom.id))
+        ).all()
+        db_session.add(
+            Seat(room_id=rooms[0].id, seat_number="A01", zone="A", price_per_hour=10.0, row=1, col=1)
+        )
+        db_session.add(
+            Seat(room_id=rooms[0].id, seat_number="A02", zone="A", price_per_hour=10.0, row=1, col=2, status="occupied")
+        )
+        await db_session.flush()
+
+        result = await study_room_service.list_study_rooms(db_session)
+        by_id = {item.id: item.available_seats for item in result.items}
+        assert by_id[rooms[0].id] == 1
+        assert by_id[rooms[1].id] is None

@@ -82,10 +82,22 @@ async def list_study_rooms(
         .offset(offset)
         .limit(page_size)
     )
+    rows = result.all()
+
+    available_seat_map: dict[int, int] = {}
+    if rows:
+        seat_result = await db.execute(
+            select(Seat.room_id, func.count())
+            .where(Seat.room_id.in_([room.id for room, _ in rows]), Seat.status == "available")
+            .group_by(Seat.room_id)
+        )
+        available_seat_map = dict(seat_result.all())
+
     items = []
-    for room, city_name in result.all():
+    for room, city_name in rows:
         item = StudyRoomResponse.model_validate(room)
         item.city_name = city_name
+        item.available_seats = available_seat_map.get(room.id)
         items.append(item)
 
     return StudyRoomListResponse(

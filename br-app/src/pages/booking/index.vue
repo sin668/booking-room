@@ -141,9 +141,9 @@
             <view class="room-meta">
               <view class="room-tags">
                 <text
-                  v-for="tag in roomTags(room)"
+                  v-for="(tag, tagIndex) in roomTags(room)"
                   :key="tag"
-                  class="room-tag"
+                  :class="['room-tag', tagTone(tagIndex)]"
                 >{{ tag }}</text>
               </view>
               <text class="room-price">
@@ -182,6 +182,8 @@ const FILTERS = [
   { label: '空座优先', value: 'available' },
   { label: '价格友好', value: 'price' },
 ]
+
+const TAG_TONES = ['tag-blue', 'tag-green', 'tag-orange']
 
 export default {
   data() {
@@ -242,12 +244,24 @@ export default {
     displayedRooms() {
       const rooms = [...this.rooms]
       if (this.selectedFilter === 'price') {
-        return rooms.sort((a, b) => Number(a.min_price || 0) - Number(b.min_price || 0))
+        return rooms.sort(
+          (a, b) =>
+            Number(a.min_price || 0) - Number(b.min_price || 0) ||
+            this.distanceCompare(a, b)
+        )
       }
       if (this.selectedFilter === 'available') {
-        return rooms.sort((a, b) => this.seatSortValue(b) - this.seatSortValue(a))
+        return rooms.sort(
+          (a, b) =>
+            this.seatSortValue(b) - this.seatSortValue(a) ||
+            this.distanceCompare(a, b)
+        )
       }
-      return rooms.sort((a, b) => this.nearbySortValue(a) - this.nearbySortValue(b))
+      return rooms.sort(
+        (a, b) =>
+          this.distanceCompare(a, b) ||
+          this.seatSortValue(b) - this.seatSortValue(a)
+      )
     },
   },
 
@@ -301,6 +315,10 @@ export default {
       const meters = this.distanceMeters(room)
       return meters === null ? Number.MAX_SAFE_INTEGER : meters
     },
+
+    distanceCompare(a, b) {
+      return this.nearbySortValue(a) - this.nearbySortValue(b)
+    },
     roomCover(room, index = 0) {
       if (room.cover_image) return room.cover_image
       const key = Number(room.id || index)
@@ -308,7 +326,7 @@ export default {
     },
 
     roomDistance(room) {
-      return formatDistance(this.distanceMeters(room))
+      return formatDistance(this.distanceMeters(room)).replace(/^距您/, '')
     },
 
     roomHours(room) {
@@ -318,7 +336,7 @@ export default {
 
     roomSeatHint(room) {
       if (room.available_seats !== undefined && room.available_seats !== null) {
-        return `${room.available_seats}座`
+        return `${room.available_seats}空座`
       }
       return ''
     },
@@ -332,6 +350,10 @@ export default {
 
     roomTags(room) {
       return Array.isArray(room.tags) ? room.tags : []
+    },
+
+    tagTone(index) {
+      return TAG_TONES[index % TAG_TONES.length]
     },
 
     async loadRooms(reset = false) {
@@ -408,7 +430,13 @@ export default {
     },
 
     onTapSort() {
-      // Future: sorting selector
+      uni.showActionSheet({
+        itemList: this.filters.map(filter => filter.label),
+        success: ({ tapIndex }) => {
+          const filter = this.filters[tapIndex]
+          if (filter) this.selectedFilter = filter.value
+        },
+      })
     },
   },
 }
@@ -807,22 +835,42 @@ export default {
   align-items: center;
   gap: 8rpx;
   min-width: 0;
+  flex: 1;
   flex-wrap: wrap;
 }
 
 .room-tag {
-  padding: 6rpx 12rpx;
+  flex: 1 1 0;
+  box-sizing: border-box;
+  padding: 6rpx 8rpx;
   border-radius: 18rpx;
   background: $surface-soft;
   border: 1rpx solid rgba(99, 110, 114, 0.06);
   color: $text-secondary;
   font-size: 20rpx;
   line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.room-tag.accent {
-  background: $primary-light;
+.room-tag.tag-blue {
+  background: $primary-soft;
+  border-color: rgba(79, 110, 247, 0.08);
   color: $primary;
+}
+
+.room-tag.tag-green {
+  background: $success-light;
+  border-color: rgba(7, 193, 96, 0.08);
+  color: $success;
+}
+
+.room-tag.tag-orange {
+  background: $orange-light;
+  border-color: rgba(255, 140, 0, 0.08);
+  color: #e67900;
 }
 
 .room-price {

@@ -140,9 +140,9 @@
                   </view>
                   <view class="room-tags">
                     <text
-                      v-for="tag in roomTags(room, index)"
+                      v-for="(tag, tagIndex) in roomTags(room)"
                       :key="tag"
-                      :class="['room-tag', isAccentTag(tag) ? 'accent' : '']"
+                      :class="['room-tag', tagTone(tagIndex)]"
                     >{{ tag }}</text>
                   </view>
                 </view>
@@ -341,7 +341,7 @@ const REAL_ROOM_COVERS = [
   'https://images.unsplash.com/photo-1568665630394-8f679e2c7a4f?w=400&h=500&fit=crop&q=85',
 ]
 
-const ACCENT_TAGS = ['1对1', '一对一', '多媒体']
+const TAG_TONES = ['tag-blue', 'tag-green', 'tag-orange']
 
 const activeTab = ref('all')
 const trainingRooms = ref([])
@@ -425,12 +425,12 @@ function roomTags(room) {
 }
 
 function roomRating(room) {
-  if (room.rating === undefined || room.rating === null) return ''
-  return room.rating
+  const rating = Number(room?.rating)
+  return Number.isFinite(rating) && rating > 0 ? rating : '5.0'
 }
 
-function isAccentTag(tag) {
-  return ACCENT_TAGS.includes(tag)
+function tagTone(index) {
+  return TAG_TONES[index % TAG_TONES.length]
 }
 
 function goRoomDetail(roomId) {
@@ -1041,22 +1041,42 @@ onReachBottom(() => {
   align-items: center;
   gap: 8rpx;
   min-width: 0;
+  flex: 1;
   flex-wrap: wrap;
 }
 
 .room-tag {
-  padding: 6rpx 12rpx;
+  flex: 1 1 0;
+  box-sizing: border-box;
+  padding: 6rpx 8rpx;
   border-radius: 18rpx;
   background: $surface-soft;
   border: 1rpx solid rgba(99, 110, 114, 0.06);
   color: $text-secondary;
   font-size: 20rpx;
   line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.room-tag.accent {
-  background: $primary-light;
+.room-tag.tag-blue {
+  background: $primary-soft;
+  border-color: rgba(79, 110, 247, 0.08);
   color: $primary;
+}
+
+.room-tag.tag-green {
+  background: $success-light;
+  border-color: rgba(7, 193, 96, 0.08);
+  color: $success;
+}
+
+.room-tag.tag-orange {
+  background: $orange-light;
+  border-color: rgba(255, 140, 0, 0.08);
+  color: #e67900;
 }
 
 .room-meta {

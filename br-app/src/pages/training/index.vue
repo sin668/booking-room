@@ -1041,12 +1041,11 @@ onReachBottom(() => {
   align-items: center;
   gap: 8rpx;
   min-width: 0;
-  flex: 1;
   flex-wrap: wrap;
 }
 
 .room-tag {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   box-sizing: border-box;
   padding: 6rpx 10rpx;
   border-radius: 18rpx;

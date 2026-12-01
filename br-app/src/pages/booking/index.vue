@@ -827,6 +827,7 @@ export default {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12rpx;
 }
 
@@ -835,12 +836,12 @@ export default {
   align-items: center;
   gap: 8rpx;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 100%;
   flex-wrap: wrap;
 }
 
 .room-tag {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   box-sizing: border-box;
   padding: 6rpx 10rpx;
   border-radius: 18rpx;
@@ -874,6 +875,7 @@ export default {
 
 .room-price {
   flex-shrink: 0;
+  margin-left: auto;
   font-size: 34rpx;
   font-weight: 800;
   color: $danger;

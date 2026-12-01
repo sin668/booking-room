@@ -78,39 +78,17 @@
             </n-grid>
             <n-form-item label="学习室标签" :show-feedback="false" class="mt-2">
               <div class="w-full">
-                <div class="flex items-start gap-3">
-                  <n-text depth="3" class="text-xs flex-shrink-0" style="line-height: 28px">
-                    自习室
-                  </n-text>
-                  <div class="flex flex-wrap gap-2">
-                    <n-tag
-                      v-for="tag in studyRoomTagPresets"
-                      :key="tag"
-                      checkable
-                      :checked="formValues.tags.includes(tag)"
-                      :disabled="isTagDisabled(tag)"
-                      @update:checked="(checked) => toggleTag(tag, checked)"
-                    >
-                      {{ tag }}
-                    </n-tag>
-                  </div>
-                </div>
-                <div class="flex items-start gap-3 mt-3">
-                  <n-text depth="3" class="text-xs flex-shrink-0" style="line-height: 28px">
-                    培训室
-                  </n-text>
-                  <div class="flex flex-wrap gap-2">
-                    <n-tag
-                      v-for="tag in trainingRoomTagPresets"
-                      :key="tag"
-                      checkable
-                      :checked="formValues.tags.includes(tag)"
-                      :disabled="isTagDisabled(tag)"
-                      @update:checked="(checked) => toggleTag(tag, checked)"
-                    >
-                      {{ tag }}
-                    </n-tag>
-                  </div>
+                <div class="flex flex-wrap gap-2">
+                  <n-tag
+                    v-for="tag in roomTagPresets"
+                    :key="tag"
+                    checkable
+                    :checked="formValues.tags.includes(tag)"
+                    :disabled="isTagDisabled(tag)"
+                    @update:checked="(checked) => toggleTag(tag, checked)"
+                  >
+                    {{ tag }}
+                  </n-tag>
                 </div>
                 <div class="flex items-center gap-2 mt-3">
                   <n-input
@@ -419,7 +397,7 @@
   const isPublished = ref(true);
 
   const MAX_ROOM_TAGS = 5;
-  const studyRoomTagPresets = [
+  const roomTagPresets = [
     '静音区',
     '键盘区',
     'VIP区',
@@ -427,8 +405,11 @@
     '充电插座',
     '独立书桌',
     '储物柜',
+    '1v1',
+    '多媒体',
+    '名师课堂',
+    '小班',
   ];
-  const trainingRoomTagPresets = ['1v1', '多媒体', '名师课堂', '小班'];
   const customTagInput = ref('');
 
   const TENCENT_MAP_KEY = String(import.meta.env.VITE_TENCENT_MAP_KEY || '').trim();

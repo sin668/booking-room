@@ -78,19 +78,63 @@
             </n-grid>
             <n-form-item label="学习室标签" :show-feedback="false" class="mt-2">
               <div class="w-full">
-                <n-select
-                  v-model:value="formValues.tags"
-                  :options="roomTagOptions"
-                  multiple
-                  filterable
-                  tag
-                  clearable
-                  :max-tag-count="8"
-                  placeholder="选择或输入标签，最多 5 个"
-                  @update:value="handleTagsChange"
-                />
+                <div class="flex items-start gap-3">
+                  <n-text depth="3" class="text-xs flex-shrink-0" style="line-height: 28px">
+                    自习室
+                  </n-text>
+                  <div class="flex flex-wrap gap-2">
+                    <n-tag
+                      v-for="tag in studyRoomTagPresets"
+                      :key="tag"
+                      checkable
+                      :checked="formValues.tags.includes(tag)"
+                      :disabled="isTagDisabled(tag)"
+                      @update:checked="(checked) => toggleTag(tag, checked)"
+                    >
+                      {{ tag }}
+                    </n-tag>
+                  </div>
+                </div>
+                <div class="flex items-start gap-3 mt-3">
+                  <n-text depth="3" class="text-xs flex-shrink-0" style="line-height: 28px">
+                    培训室
+                  </n-text>
+                  <div class="flex flex-wrap gap-2">
+                    <n-tag
+                      v-for="tag in trainingRoomTagPresets"
+                      :key="tag"
+                      checkable
+                      :checked="formValues.tags.includes(tag)"
+                      :disabled="isTagDisabled(tag)"
+                      @update:checked="(checked) => toggleTag(tag, checked)"
+                    >
+                      {{ tag }}
+                    </n-tag>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 mt-3">
+                  <n-input
+                    v-model:value="customTagInput"
+                    placeholder="输入自定义标签"
+                    :maxlength="10"
+                    style="width: 220px"
+                    @keyup.enter="addCustomTag"
+                  />
+                  <n-button secondary @click="addCustomTag">添加</n-button>
+                  <n-text depth="3" class="text-xs">已选 {{ formValues.tags.length }}/5</n-text>
+                </div>
+                <div v-if="formValues.tags.length" class="flex flex-wrap gap-2 mt-3">
+                  <n-tag
+                    v-for="tag in formValues.tags"
+                    :key="tag"
+                    closable
+                    @close="removeTag(tag)"
+                  >
+                    {{ tag }}
+                  </n-tag>
+                </div>
                 <n-text depth="3" class="text-xs mt-2 block">
-                  最多选择 5 个标签，可自定义输入，保存后展示在学习室详情页
+                  最多选择 5 个标签，保存后展示在学习室详情页
                 </n-text>
               </div>
             </n-form-item>
@@ -375,9 +419,17 @@
   const isPublished = ref(true);
 
   const MAX_ROOM_TAGS = 5;
-  const roomTagOptions = ['静音区', '键盘区', 'VIP区', '免费WiFi', '充电插座', '独立书桌', '储物柜'].map(
-    (value) => ({ label: value, value })
-  );
+  const studyRoomTagPresets = [
+    '静音区',
+    '键盘区',
+    'VIP区',
+    '免费WiFi',
+    '充电插座',
+    '独立书桌',
+    '储物柜',
+  ];
+  const trainingRoomTagPresets = ['1v1', '多媒体', '名师课堂', '小班'];
+  const customTagInput = ref('');
 
   const TENCENT_MAP_KEY = String(import.meta.env.VITE_TENCENT_MAP_KEY || '').trim();
   const mapKeyConfigured = computed(() => Boolean(TENCENT_MAP_KEY));
@@ -537,14 +589,40 @@
     environmentImages.value.splice(index, 1);
   }
 
-  function handleTagsChange(value: string[]) {
-    const cleaned = value.map((tag) => tag.trim()).filter(Boolean);
-    if (cleaned.length > MAX_ROOM_TAGS) {
-      window['$message']?.warning(`最多选择 ${MAX_ROOM_TAGS} 个标签`);
-      formValues.tags = cleaned.slice(0, MAX_ROOM_TAGS);
+  function isTagDisabled(tag: string) {
+    return formValues.tags.length >= MAX_ROOM_TAGS && !formValues.tags.includes(tag);
+  }
+
+  function toggleTag(tag: string, checked: boolean) {
+    if (checked) {
+      if (formValues.tags.length >= MAX_ROOM_TAGS) {
+        window['$message']?.warning(`最多选择 ${MAX_ROOM_TAGS} 个标签`);
+        return;
+      }
+      if (!formValues.tags.includes(tag)) formValues.tags.push(tag);
     } else {
-      formValues.tags = cleaned;
+      removeTag(tag);
     }
+  }
+
+  function addCustomTag() {
+    const tag = customTagInput.value.trim();
+    if (!tag) return;
+    if (formValues.tags.includes(tag)) {
+      customTagInput.value = '';
+      return;
+    }
+    if (formValues.tags.length >= MAX_ROOM_TAGS) {
+      window['$message']?.warning(`最多选择 ${MAX_ROOM_TAGS} 个标签`);
+      return;
+    }
+    formValues.tags.push(tag);
+    customTagInput.value = '';
+  }
+
+  function removeTag(tag: string) {
+    const index = formValues.tags.indexOf(tag);
+    if (index > -1) formValues.tags.splice(index, 1);
   }
 
   // 手动修改地址后旧坐标失效，交由保存时的地理编码重新解析

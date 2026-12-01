@@ -840,19 +840,18 @@ export default {
 }
 
 .room-tag {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   box-sizing: border-box;
-  padding: 6rpx 8rpx;
+  padding: 6rpx 10rpx;
   border-radius: 18rpx;
   background: $surface-soft;
   border: 1rpx solid rgba(99, 110, 114, 0.06);
   color: $text-secondary;
   font-size: 20rpx;
-  line-height: 1;
+  line-height: 1.3;
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .room-tag.tag-blue {

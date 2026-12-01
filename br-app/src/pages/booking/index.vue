@@ -349,7 +349,7 @@ export default {
     },
 
     roomTags(room) {
-      return Array.isArray(room.tags) ? room.tags : []
+      return Array.isArray(room.tags) ? room.tags.slice(0, 4) : []
     },
 
     tagTone(index) {

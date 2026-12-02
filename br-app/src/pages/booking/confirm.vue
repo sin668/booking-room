@@ -308,6 +308,7 @@ export default {
       couponLoading: false,
       couponLoadError: '',
       showCouponSheet: false,
+      couponTouched: false,
       couponOriginalPrice: '',
       couponRequestId: 0,
       walletBalance: 0,
@@ -488,6 +489,14 @@ export default {
           this.selectedCoupon = refreshed || null
           if (!refreshed) this.selectedCouponId = null
         }
+        // 默认选中减额最大的可用券；用户手动操作过卡券后不再覆盖
+        if (!this.couponTouched && !this.selectedCouponId && this.availableCoupons.length) {
+          const best = this.availableCoupons.reduce((max, coupon) =>
+            Number(coupon.discount_amount) > Number(max.discount_amount) ? coupon : max
+          )
+          this.selectedCouponId = best.id
+          this.selectedCoupon = best
+        }
       } catch {
         if (requestId !== this.couponRequestId) return
         this.availableCoupons = []
@@ -519,6 +528,7 @@ export default {
     },
 
     selectCoupon(coupon) {
+      this.couponTouched = true
       this.selectedCouponId = coupon.id
       this.selectedCoupon = coupon
       this.closeCouponSheet()
@@ -530,6 +540,7 @@ export default {
     },
 
     clearCouponAndClose() {
+      this.couponTouched = true
       this.clearCoupon()
       this.closeCouponSheet()
     },

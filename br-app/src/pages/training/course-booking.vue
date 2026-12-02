@@ -444,6 +444,7 @@ export default {
       availableCoupons: [],
       couponLoading: false,
       showCouponSheet: false,
+      couponTouched: false,
 
       // Payment
       paymentMethod: 'balance',
@@ -738,6 +739,14 @@ export default {
           booking_type: this.bookingType,
         })
         this.availableCoupons = Array.isArray(res?.items) ? res.items : []
+        // 默认选中减额最大的可用券；用户手动操作过卡券后不再覆盖
+        if (!this.couponTouched && this.availableCoupons.length) {
+          const best = this.availableCoupons.reduce((max, c) =>
+            Number(c.discount_amount) > Number(max.discount_amount) ? c : max
+          )
+          this.coupon = best
+          this.couponDiscount = Number(best.discount_amount) || 0
+        }
       } catch {
         this.availableCoupons = []
       } finally {
@@ -830,12 +839,14 @@ export default {
     },
 
     selectCoupon(c) {
+      this.couponTouched = true
       this.coupon = c
       this.couponDiscount = Number(c.discount_amount) || 0
       this.closeCouponSheet()
     },
 
     clearCouponAndClose() {
+      this.couponTouched = true
       this.coupon = null
       this.couponDiscount = 0
       this.closeCouponSheet()

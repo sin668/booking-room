@@ -14,6 +14,9 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from datetime import date, time
+
+from app.models.booking import Booking
 from app.models.city import City
 from app.models.course import Course
 from app.models.course_schedule import CourseSchedule
@@ -38,6 +41,8 @@ async def seed_detail_data(db_session: AsyncSession):
         business_hours="09:00-21:00",
         status="open",
         room_type="training",
+        classroom_count=4,
+        class_capacity="8-12",
         min_price=50.0,
         rating=4.8,
     )
@@ -150,6 +155,29 @@ async def seed_detail_data(db_session: AsyncSession):
         CourseSchedule(course_id=course.id, teacher_id=teacher_id, price=price)
         for course, (teacher_id, price) in zip(courses, course_schedule_specs)
     ])
+    await db_session.flush()
+
+    # 订单数据：累计学员按「订过该培训室且状态为待开始/进行中/已完成」的去重用户数统计
+    booking_specs = [
+        ("user-1", training_room.id, "pending_start"),  # 计入
+        ("user-2", training_room.id, "in_progress"),  # 计入
+        ("user-2", training_room.id, "completed"),  # 同一用户多单，去重后仍计 1 人
+        ("user-3", training_room.id, "completed"),  # 计入
+        ("user-4", training_room.id, "cancelled"),  # 不计入
+        ("user-5", training_room.id, "pending_confirm"),  # 不计入
+    ]
+    db_session.add_all([
+        Booking(
+            user_id=user_id,
+            room_id=room_id,
+            date=date(2026, 12, 2),
+            start_time=time(9, 0),
+            end_time=time(10, 0),
+            total_price=0,
+            status=status,
+        )
+        for user_id, room_id, status in booking_specs
+    ])
     await db_session.commit()
 
     return {
@@ -187,13 +215,13 @@ class TestTrainingRoomDetailAPI:
         assert float(data["rating"]) == 4.8
         assert data["city_name"] == "茂名市"
 
-        # 教室概况统计：4 门 active 课程
+        # 教室概况统计：教室数量/小班容量来自后台「管理教室」配置
         assert data["classroom_count"] == 4
         assert data["class_capacity"] == "8-12"
         # 教师去重：teacher1 出现 2 次但只计 1 人
         assert data["teacher_count"] == 2
-        # 总学生数 = 120 + 80 + 95 + 40 = 335
-        assert data["total_students"] == 335
+        # 累计学员 = 待开始/进行中/已完成订单的去重用户数（user-1/2/3）
+        assert data["total_students"] == 3
 
         # 名师团队
         assert len(data["teachers"]) == 2
@@ -223,8 +251,9 @@ class TestTrainingRoomDetailAPI:
         assert "total_students" in data
         assert "teachers" in data
         assert "courses" in data
-        # 有 1 门课程
-        assert data["classroom_count"] == 1
+        # 教室数量未配置时为 0（不再按课程数推导）
+        assert data["classroom_count"] == 0
+        assert data["class_capacity"] == "8-12"  # 未配置时兜底默认值
         assert data["teacher_count"] == 1
         assert len(data["courses"]) == 1
 

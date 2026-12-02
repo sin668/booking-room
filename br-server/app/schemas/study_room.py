@@ -46,6 +46,8 @@ class RoomCreate(BaseModel):
     business_hours: str | None = Field(None, max_length=50)
     city_id: int | None = None
     room_type: str = Field("study", pattern="^(study|training|comprehensive)$")
+    classroom_count: int = Field(0, ge=0)
+    class_capacity: str | None = Field(None, max_length=50)
     min_price: Decimal = Field(default=Decimal("0"), ge=0)
     status: str = Field("open", pattern="^(open|closed)$")
 
@@ -62,6 +64,8 @@ class RoomUpdate(BaseModel):
     business_hours: str | None = Field(None, max_length=50)
     city_id: int | None = None
     room_type: str | None = Field(None, pattern="^(study|training|comprehensive)$")
+    classroom_count: int | None = Field(None, ge=0)
+    class_capacity: str | None = Field(None, max_length=50)
     min_price: Decimal | None = Field(None, ge=0)
     status: str | None = Field(None, pattern="^(open|closed)$")
 
@@ -85,6 +89,8 @@ class RoomAdminResponse(BaseModel):
     business_hours: str | None
     status: str
     room_type: str
+    classroom_count: int = 0
+    class_capacity: str | None = None
     min_price: Decimal
     created_at: datetime
     updated_at: datetime

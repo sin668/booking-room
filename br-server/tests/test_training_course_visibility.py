@@ -100,8 +100,8 @@ class TestTrainingRoomDetailVisibility:
         assert result is not None
         names = [c.name for c in result.courses]
         assert names == ["进行中固定班课"]
-        # 统计口径同步排除隐藏课程
-        assert result.classroom_count == 1
+        # 教室数量来自房间「管理教室」配置，未配置时默认 0
+        assert result.classroom_count == 0
 
 
 class TestHotCoursesVisibility:

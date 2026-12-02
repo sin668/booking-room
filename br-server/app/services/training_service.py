@@ -246,7 +246,6 @@ async def get_training_room_detail(
     # Step 3: 组装课程列表 + 去重教师
     courses_data = []
     teachers_map: dict[int, TeacherBrief] = {}
-    total_students = 0
 
     for course, schedule, teacher in rows:
         teacher_brief = None
@@ -271,11 +270,27 @@ async def get_training_room_detail(
         course_dict["schedule"] = schedule.time_slots if schedule else None
         course_dict["start_date"] = schedule.start_date.isoformat() if schedule and schedule.start_date else None
         courses_data.append(CourseResponse(**course_dict))
-        total_students += course.enrollment_count
 
     # Step 4: 聚合统计
-    classroom_count = len(courses_data)
+    # 教室数量/小班容量来自后台「管理教室」配置
+    classroom_count = room_obj.classroom_count or 0
     teacher_count = len(teachers_map)
+
+    # 累计学员 = 订过该培训室/综合室且状态为待开始/进行中/已完成的去重人数
+    total_students = (
+        await db.execute(
+            select(func.count(func.distinct(Booking.user_id))).where(
+                Booking.room_id == room_id,
+                Booking.status.in_(
+                    [
+                        BookingStatus.PENDING_START.value,
+                        BookingStatus.IN_PROGRESS.value,
+                        BookingStatus.COMPLETED.value,
+                    ]
+                ),
+            )
+        )
+    ).scalar_one()
 
     city_name = room_obj.city.name if room_obj.city else None
 
@@ -294,7 +309,7 @@ async def get_training_room_detail(
         city_name=city_name,
         rating=room_obj.rating,
         classroom_count=classroom_count,
-        class_capacity="8-12",
+        class_capacity=room_obj.class_capacity or "8-12",
         teacher_count=teacher_count,
         total_students=total_students,
         teachers=list(teachers_map.values()),

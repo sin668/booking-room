@@ -19,6 +19,8 @@ export interface RoomItem {
   business_hours: string | null;
   status: 'open' | 'closed';
   room_type: RoomType;
+  classroom_count: number;
+  class_capacity: string | null;
   min_price: number;
   created_at: string;
   updated_at: string;
@@ -46,6 +48,8 @@ export interface RoomFormParams {
   business_hours?: string | null;
   city_id?: number | null;
   room_type?: RoomType;
+  classroom_count?: number;
+  class_capacity?: string | null;
   min_price?: number;
   status?: 'open' | 'closed';
 }
@@ -62,6 +66,8 @@ export interface RoomUpdateParams {
   business_hours?: string | null;
   city_id?: number | null;
   room_type?: RoomType;
+  classroom_count?: number;
+  class_capacity?: string | null;
   min_price?: number;
   status?: 'open' | 'closed';
 }

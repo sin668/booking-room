@@ -1,8 +1,11 @@
 """Unit tests for get_training_room_detail in training_service."""
 
+from datetime import date, time
+
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.booking import Booking
 from app.models.city import City
 from app.models.course import Course
 from app.models.course_schedule import CourseSchedule
@@ -32,6 +35,8 @@ async def seed_detail_data(db_session: AsyncSession):
         business_hours="08:00-22:00",
         status="open",
         room_type="training",
+        classroom_count=6,
+        class_capacity="10-15",
         min_price=50.0,
         rating=4.8,
         city_id=city.id,
@@ -156,6 +161,30 @@ async def seed_detail_data(db_session: AsyncSession):
     ])
     await db_session.flush()
 
+    # 订单数据：累计学员按「订过该培训室且状态为待开始/进行中/已完成」的去重用户数统计
+    booking_specs = [
+        ("user-1", training_room.id, "pending_start"),  # 计入
+        ("user-2", training_room.id, "in_progress"),  # 计入
+        ("user-2", training_room.id, "completed"),  # 同一用户多单，去重后仍计 1 人
+        ("user-3", training_room.id, "completed"),  # 计入
+        ("user-4", training_room.id, "cancelled"),  # 不计入
+        ("user-5", training_room.id, "pending_confirm"),  # 不计入
+        ("user-6", study_room.id, "in_progress"),  # 其他房间，不计入
+    ]
+    db_session.add_all([
+        Booking(
+            user_id=user_id,
+            room_id=room_id,
+            date=date(2026, 12, 2),
+            start_time=time(9, 0),
+            end_time=time(10, 0),
+            total_price=0,
+            status=status,
+        )
+        for user_id, room_id, status in booking_specs
+    ])
+    await db_session.flush()
+
     return {
         "city": city,
         "training_room": training_room,
@@ -198,13 +227,13 @@ class TestGetTrainingRoomDetail:
         assert result.city_name == "茂名市"
         assert float(result.rating) == 4.8
 
-        # 教室概况统计：4 门 active 课程
-        assert result.classroom_count == 4
-        assert result.class_capacity == "8-12"
+        # 教室概况统计：教室数量/小班容量来自后台「管理教室」配置
+        assert result.classroom_count == 6
+        assert result.class_capacity == "10-15"
         # 2 位去重教师（teacher1 出现 2 次，teacher2 出现 1 次）
         assert result.teacher_count == 2
-        # 总学生数 = 300 + 200 + 150 + 50 = 700
-        assert result.total_students == 700
+        # 累计学员 = 待开始/进行中/已完成订单的去重用户数（user-1/2/3）
+        assert result.total_students == 3
 
         # 教师列表
         assert len(result.teachers) == 2
@@ -235,7 +264,7 @@ class TestGetTrainingRoomDetail:
         assert result is not None
         assert result.room_type == "comprehensive"
         assert result.name == "综合学习中心"
-        # 没有课程
+        # 教室数量未配置时为 0（不再按课程数推导）
         assert result.classroom_count == 0
         assert result.teacher_count == 0
         assert result.total_students == 0

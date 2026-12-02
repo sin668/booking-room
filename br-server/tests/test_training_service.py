@@ -232,6 +232,60 @@ class TestListTrainingRooms:
         assert result.total == 0
         assert result.items == []
 
+    @pytest.mark.asyncio
+    async def test_booked_lesson_count(
+        self, db_session: AsyncSession, seed_training_data
+    ):
+        """只统计待开始/进行中/已完成的课程订单课时，排除已取消与待确认。"""
+        from datetime import date, time
+
+        from sqlalchemy import select
+
+        from app.models.booking import Booking
+        from app.services.training_service import list_training_rooms
+
+        room = (
+            await db_session.execute(
+                select(StudyRoom).where(StudyRoom.name == "培训中心A")
+            )
+        ).scalar_one()
+        course = (
+            await db_session.execute(
+                select(Course).where(Course.room_id == room.id)
+            )
+        ).scalars().first()
+
+        def make_booking(status: str, lesson_ids: list[int]) -> Booking:
+            return Booking(
+                user_id="test-user",
+                room_id=room.id,
+                date=date(2026, 12, 1),
+                start_time=time(9, 0),
+                end_time=time(11, 0),
+                status=status,
+                total_price=100,
+                booking_type="course",
+                course_id=course.id,
+                lesson_ids=lesson_ids,
+            )
+
+        db_session.add_all(
+            [
+                make_booking("pending_start", [1, 2]),
+                make_booking("in_progress", [3, 4, 5]),
+                make_booking("completed", [6]),
+                make_booking("cancelled", [7, 8]),
+                make_booking("pending_confirm", [9]),
+            ]
+        )
+        await db_session.flush()
+
+        result = await list_training_rooms(db_session)
+        room_a = next(item for item in result.items if item.name == "培训中心A")
+        assert room_a.booked_lesson_count == 6
+        room_b = next(item for item in result.items if item.name == "培训中心B")
+        assert room_b.booked_lesson_count == 0
+
 
 # ---------------------------------------------------------------------------
 # list_courses

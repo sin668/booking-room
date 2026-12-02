@@ -48,11 +48,14 @@ class TrainingRoomResponse(BaseModel):
     address: str
     city_id: int | None = None
     city_name: str | None = None
+    latitude: Decimal | None = None
+    longitude: Decimal | None = None
     business_hours: str | None = None
     status: str
     room_type: str
     min_price: Decimal
     rating: Decimal
+    booked_lesson_count: int = 0
     tags: list[str] | None = None
     hot_courses: list[HotCourseItem] = []
 

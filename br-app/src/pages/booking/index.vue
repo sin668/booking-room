@@ -129,8 +129,11 @@
                 <text class="detail-label">距离</text>
               </view>
               <view class="room-detail-item">
-                <text class="detail-value">{{ roomHours(room) }}</text>
-                <text class="detail-label">营业</text>
+                <view class="detail-value detail-rating">
+                  <view class="icon icon-star detail-star" />
+                  <text>{{ roomRating(room) }}</text>
+                </view>
+                <text class="detail-label">评分</text>
               </view>
               <view class="room-detail-item">
                 <text class="detail-value">{{ roomSeatHint(room, index) }}</text>
@@ -329,9 +332,9 @@ export default {
       return formatDistance(this.distanceMeters(room)).replace(/^距您/, '')
     },
 
-    roomHours(room) {
-      if (room.business_hours) return room.business_hours.replace('营业时间 ', '')
-      return ''
+    roomRating(room) {
+      const rating = Number(room.rating)
+      return Number.isFinite(rating) && rating > 0 ? rating : '5.0'
     },
 
     roomSeatHint(room) {
@@ -821,6 +824,18 @@ export default {
   margin-top: 5rpx;
   font-size: 18rpx;
   color: $text-muted;
+}
+
+.detail-rating {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+}
+
+.detail-star {
+  flex-shrink: 0;
+  font-size: 20rpx;
+  color: #FFC107;
 }
 
 .room-meta {

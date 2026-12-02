@@ -5,6 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.expression import Exists
 
 from app.core.im import to_im_user_id
+from app.domain.booking_status import BookingStatus
+from app.models.booking import Booking
 from app.models.city import City
 from app.models.course import Course
 from app.models.course_lesson import CourseLesson
@@ -123,6 +125,25 @@ async def list_training_rooms(
     # Step2: 批量查询热门课程
     room_ids = [room.id for room, _ in rooms]
 
+    booked_result = await db.execute(
+        select(Course.room_id, Booking.lesson_ids)
+        .join(Booking, Booking.course_id == Course.id)
+        .where(
+            Course.room_id.in_(room_ids),
+            Booking.booking_type == "course",
+            Booking.status.in_(
+                [
+                    BookingStatus.PENDING_START.value,
+                    BookingStatus.IN_PROGRESS.value,
+                    BookingStatus.COMPLETED.value,
+                ]
+            ),
+        )
+    )
+    booked_lesson_map: dict[int, int] = {}
+    for room_id, lesson_ids in booked_result.all():
+        booked_lesson_map[room_id] = booked_lesson_map.get(room_id, 0) + len(lesson_ids or [])
+
     hot_result = await db.execute(
         select(Course, CourseSchedule, Teacher)
         .outerjoin(
@@ -172,6 +193,7 @@ async def list_training_rooms(
     for room, city_name in rooms:
         item = TrainingRoomResponse.model_validate(room)
         item.city_name = city_name
+        item.booked_lesson_count = booked_lesson_map.get(room.id, 0)
         item.hot_courses = hot_by_room.get(room.id, [])
         items.append(item)
 

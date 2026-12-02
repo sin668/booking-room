@@ -127,16 +127,26 @@
                       {{ room.status === 'open' ? '营业中' : '休息中' }}
                     </text>
                   </view>
-                  <view class="room-rating-row">
-                    <view class="rating-wrap">
-                      <view class="icon icon-star star-icon" />
-                      <text class="rating-text">{{ roomRating(room) }}</text>
-                    </view>
-                    <text v-if="room.business_hours" class="room-hours">{{ room.business_hours }}</text>
-                  </view>
                   <view class="room-location-row">
                     <view class="icon icon-location room-location-icon" />
                     <text class="room-address">{{ room.address || '地址待完善' }}</text>
+                  </view>
+                  <view class="room-detail-grid">
+                    <view class="room-detail-item">
+                      <text class="detail-value">{{ roomDistance(room) }}</text>
+                      <text class="detail-label">距离</text>
+                    </view>
+                    <view class="room-detail-item">
+                      <view class="detail-value detail-rating">
+                        <view class="icon icon-star detail-star" />
+                        <text>{{ roomRating(room) }}</text>
+                      </view>
+                      <text class="detail-label">评分</text>
+                    </view>
+                    <view class="room-detail-item">
+                      <text class="detail-value">{{ roomCourseHint(room) }}</text>
+                      <text class="detail-label">课程</text>
+                    </view>
                   </view>
                   <view class="room-tags">
                     <text
@@ -308,6 +318,7 @@ import { onMounted } from 'vue'
 import { onReachBottom, onShow } from '@dcloudio/uni-app'
 import { getTrainingRooms, getTrainingCourses } from '@/api/training'
 import { formatCourseSchedule, formatCourseStartDate } from '@/utils/formatters'
+import { haversineDistance, formatDistance } from '@/utils/distance'
 import { useCityStore } from '@/store/modules/city'
 
 const SCHEDULE_TRUNCATE_THRESHOLD = 12
@@ -427,6 +438,55 @@ function roomTags(room) {
 function roomRating(room) {
   const rating = Number(room?.rating)
   return Number.isFinite(rating) && rating > 0 ? rating : '5.0'
+}
+
+const userLocation = ref(null)
+let locationRequested = false
+
+function ensureUserLocation() {
+  if (locationRequested) return
+  locationRequested = true
+  uni.getLocation({
+    type: 'gcj02',
+    success: (location) => {
+      userLocation.value = {
+        latitude: location.latitude,
+        longitude: location.longitude,
+      }
+    },
+    fail: () => {
+      userLocation.value = null
+    },
+  })
+}
+
+function distanceMeters(room) {
+  if (!userLocation.value || !room) return null
+  const latitude = Number(room.latitude)
+  const longitude = Number(room.longitude)
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude === 0 ||
+    longitude === 0
+  ) {
+    return null
+  }
+  return haversineDistance(
+    userLocation.value.latitude,
+    userLocation.value.longitude,
+    latitude,
+    longitude
+  )
+}
+
+function roomDistance(room) {
+  return formatDistance(distanceMeters(room)).replace(/^距您/, '')
+}
+
+function roomCourseHint(room) {
+  const count = Number(room?.booked_lesson_count)
+  return Number.isFinite(count) && count > 0 ? `已预订${count}课时` : ''
 }
 
 function tagTone(index) {
@@ -559,12 +619,14 @@ watch(activeTab, (newTab) => {
 })
 
 onMounted(async () => {
+  ensureUserLocation()
   await cityStore.initCity()
   lastCityId = currentCityId.value
   fetchTrainingRooms(true)
 })
 
 onShow(() => {
+  ensureUserLocation()
   if (currentCityId.value !== lastCityId) {
     lastCityId = currentCityId.value
     if (activeTab.value === 'all') {
@@ -984,34 +1046,6 @@ onReachBottom(() => {
   color: $orange;
 }
 
-.room-rating-row {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-}
-
-.rating-wrap {
-  display: flex;
-  align-items: center;
-  gap: 4rpx;
-}
-
-.star-icon {
-  font-size: 22rpx;
-  color: #FFC107;
-}
-
-.rating-text {
-  font-size: 24rpx;
-  font-weight: 600;
-  color: $text-primary;
-}
-
-.room-hours {
-  font-size: 21rpx;
-  color: $text-muted;
-}
-
 .room-location-row {
   display: flex;
   align-items: center;
@@ -1023,6 +1057,50 @@ onReachBottom(() => {
   flex-shrink: 0;
   font-size: 22rpx;
   color: $text-muted;
+}
+
+.room-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8rpx;
+}
+
+.room-detail-item {
+  min-width: 0;
+  padding: 10rpx 8rpx;
+  border-radius: 14rpx;
+  background: $primary-soft;
+  border: 1rpx solid rgba(79, 110, 247, 0.04);
+}
+
+.detail-value {
+  display: block;
+  font-size: 22rpx;
+  line-height: 1.1;
+  font-weight: 800;
+  color: $text-primary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-label {
+  display: block;
+  margin-top: 5rpx;
+  font-size: 18rpx;
+  color: $text-muted;
+}
+
+.detail-rating {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+}
+
+.detail-star {
+  flex-shrink: 0;
+  font-size: 20rpx;
+  color: #FFC107;
 }
 
 .room-address {

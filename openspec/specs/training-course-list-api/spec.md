@@ -115,12 +115,18 @@
 
 ### Requirement: Training room response schema
 
-培训室列表响应中每个 item SHALL 包含以下字段：`id`（整数）、`name`（字符串）、`description`（字符串，可空）、`cover_image`（字符串 URL，可空）、`address`（字符串）、`city_id`（整数或 null）、`city_name`（字符串或 null）、`business_hours`（字符串，可空）、`status`（字符串）、`room_type`（字符串，枚举 "study"/"training"/"comprehensive"）、`min_price`（数字）、`hot_courses`（数组，每项包含 `id`、`name`、`cover_image`、`teacher`（对象，含 `id`、`name`、`avatar`，可为 null）、`price`、`enrollment_count`）。
+培训室列表响应中每个 item SHALL 包含以下字段：`id`（整数）、`name`（字符串）、`description`（字符串，可空）、`cover_image`（字符串 URL，可空）、`address`（字符串）、`city_id`（整数或 null）、`city_name`（字符串或 null）、`latitude`（数字或 null）、`longitude`（数字或 null）、`business_hours`（字符串，可空）、`rating`（数字）、`booked_lesson_count`（整数，培训室下待开始、进行中和已完成的课程订单课时总数）、`tags`（数组，可空）、`status`（字符串）、`room_type`（字符串，枚举 "study"/"training"/"comprehensive"）、`min_price`（数字）、`hot_courses`（数组，每项包含 `id`、`name`、`cover_image`、`teacher`（对象，含 `id`、`name`、`avatar`，可为 null）、`price`、`enrollment_count`）。
 
 #### Scenario: Response field validation
 
 - **WHEN** 客户端请求培训室列表
-- **THEN** 每个 item 包含 `id`、`name`、`description`、`cover_image`、`address`、`business_hours`、`status`、`room_type`、`min_price`、`hot_courses` 字段，类型符合规范
+- **THEN** 每个 item 包含 `id`、`name`、`description`、`cover_image`、`address`、`latitude`、`longitude`、`business_hours`、`rating`、`booked_lesson_count`、`tags`、`status`、`room_type`、`min_price`、`hot_courses` 字段，类型符合规范
+
+#### Scenario: Booked lesson count aggregation
+
+- **GIVEN** 某培训室下课程存在课程订单，状态分别为 `pending_start`、`in_progress`、`completed`、`cancelled`，各订单 `lesson_ids` 长度分别为 2、3、1、4
+- **WHEN** 客户端请求培训室列表
+- **THEN** 该培训室的 `booked_lesson_count` 为 6（仅统计待开始、进行中和已完成订单的课时）
 
 #### Scenario: Training room with no hot courses
 
@@ -162,7 +168,7 @@
 - **THEN** 该课程的 `tags` 字段返回为空数组 `[]`
 
 ### Requirement: 培训室列表卡片数据展示
-培训室列表页（`pages/training/index.vue`）卡片展示的标签与评分 SHALL 以后端返回数据为准：`tags` 为空或缺失时标签行不渲染，不使用硬编码标签池；`rating` 缺失或为 0 时评分位置默认展示 5.0。
+培训室列表页（`pages/training/index.vue`）卡片展示的标签、距离、评分与课程课时 SHALL 以后端返回或定位计算的数据为准：`tags` 为空或缺失时标签行不渲染，不使用硬编码标签池；卡片地址下方展示"距离 / 评分 / 课程"三格，地址上方不展示评分与营业时间；评分格 `rating` 缺失或为 0 时默认展示 5.0；课程格展示 `booked_lesson_count` 对应的"已预订 N 课时"，为 0 时留空；距离格按用户定位与培训室坐标计算，无定位或坐标时留空。
 
 #### Scenario: 标签来自后端
 - **GIVEN** 后端返回某培训室 `tags=["多媒体", "小班", "1对1"]`
@@ -177,5 +183,19 @@
 #### Scenario: 评分缺失时默认 5.0
 - **GIVEN** 后端返回某培训室 `rating` 缺失或为 0
 - **WHEN** 列表渲染该卡片
-- **THEN** 评分位置展示"5.0"
+- **THEN** 地址下方评分格展示"5.0"
+
+#### Scenario: 地址上方不展示评分与营业时间
+- **WHEN** 列表渲染培训室卡片
+- **THEN** 地址上方仅有名称与营业状态，不展示评分与营业时间
+
+#### Scenario: 课程格展示已预订课时
+- **GIVEN** 后端返回某培训室 `booked_lesson_count=23`
+- **WHEN** 列表渲染该卡片
+- **THEN** 地址下方课程格展示"已预订23课时"
+
+#### Scenario: 无已预订课时时课程格留空
+- **GIVEN** 后端返回某培训室 `booked_lesson_count=0`
+- **WHEN** 列表渲染该卡片
+- **THEN** 课程格内容留空，不展示"已预订0课时"
 

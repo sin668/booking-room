@@ -5,6 +5,7 @@ from app.core.im import to_im_user_id
 from app.domain.booking_status import BookingStatus
 from app.models.booking import Booking
 from app.models.city import City
+from app.models.course import Course
 from app.models.seat import Seat
 from app.models.study_room import StudyRoom
 from app.schemas.study_room import (
@@ -122,6 +123,23 @@ async def get_study_room(db: AsyncSession, room_id: int) -> StudyRoomResponse:
     item = StudyRoomResponse.model_validate(room)
     item.city_name = city_name
     item.creator_username = to_im_user_id(room.created_by) if room.created_by else None
+    if room.room_type in ("training", "comprehensive"):
+        lesson_result = await db.execute(
+            select(Booking.lesson_ids)
+            .join(Course, Booking.course_id == Course.id)
+            .where(
+                Course.room_id == room_id,
+                Booking.booking_type == "course",
+                Booking.status.in_([
+                    BookingStatus.PENDING_START.value,
+                    BookingStatus.IN_PROGRESS.value,
+                    BookingStatus.COMPLETED.value,
+                ]),
+            )
+        )
+        item.booked_lesson_count = sum(
+            len(lesson_ids or []) for (lesson_ids,) in lesson_result.all()
+        )
     return item
 
 

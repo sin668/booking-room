@@ -45,11 +45,20 @@
             <text class="summary-value">{{ ratingText }}</text>
             <text class="summary-label">评分</text>
           </view>
-          <view class="summary-divider" />
-          <view class="summary-item">
-            <text class="summary-value">{{ availabilityPercent }}%</text>
-            <text class="summary-label">空座率</text>
-          </view>
+          <template v-if="isStudyRoom || isComprehensiveRoom">
+            <view class="summary-divider" />
+            <view class="summary-item">
+              <text class="summary-value">{{ availabilityPercent }}%</text>
+              <text class="summary-label">空座率</text>
+            </view>
+          </template>
+          <template v-if="isTrainingRoom || isComprehensiveRoom">
+            <view class="summary-divider" />
+            <view class="summary-item">
+              <text class="summary-value">{{ bookedLessonText }}</text>
+              <text class="summary-label">课程（已预订）</text>
+            </view>
+          </template>
           <view class="summary-divider" />
           <view class="summary-item">
             <text class="summary-value">¥{{ minPrice }}</text>
@@ -536,6 +545,10 @@ export default {
       if (this.seatStats.available > 20) return '空座充足'
       if (this.seatStats.available > 0) return '建议尽快预约'
       return '暂时无空座'
+    },
+
+    bookedLessonText() {
+      return `${Number(this.room.booked_lesson_count) || 0}课时`
     },
 
     roomTags() {
@@ -1139,8 +1152,9 @@ export default {
 }
 
 .summary-label {
-  font-size: 22rpx;
+  font-size: 20rpx;
   color: $text-muted;
+  white-space: nowrap;
 }
 
 .summary-divider {

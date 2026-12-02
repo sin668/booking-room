@@ -95,3 +95,71 @@ class TestListStudyRooms:
         by_id = {item.id: item.available_seats for item in result.items}
         assert by_id[rooms[0].id] == 1
         assert by_id[rooms[1].id] is None
+
+
+# ---------------------------------------------------------------------------
+# get_study_room
+# ---------------------------------------------------------------------------
+
+
+class TestGetStudyRoomBookedLessons:
+    @pytest.mark.asyncio
+    async def test_counts_only_active_statuses(self, db_session: AsyncSession):
+        """培训室/综合室详情只统计待开始、进行中和已完成订单的课时。"""
+        from datetime import date, time
+
+        from app.models.booking import Booking
+        from app.models.course import Course
+
+        room = StudyRoom(
+            name="培训室",
+            address="地址",
+            status="open",
+            room_type="training",
+            min_price=10.0,
+        )
+        db_session.add(room)
+        await db_session.flush()
+        course = Course(
+            room_id=room.id, name="课程", category="skills", status="active"
+        )
+        db_session.add(course)
+        await db_session.flush()
+
+        def make_booking(status: str, lesson_ids: list[int]) -> Booking:
+            return Booking(
+                user_id="test-user",
+                room_id=room.id,
+                date=date(2026, 12, 1),
+                start_time=time(9, 0),
+                end_time=time(11, 0),
+                status=status,
+                total_price=100,
+                booking_type="course",
+                course_id=course.id,
+                lesson_ids=lesson_ids,
+            )
+
+        db_session.add_all([
+            make_booking("pending_start", [1, 2]),
+            make_booking("in_progress", [3, 4, 5]),
+            make_booking("completed", [6]),
+            make_booking("cancelled", [7, 8]),
+            make_booking("pending_confirm", [9]),
+        ])
+        await db_session.flush()
+
+        item = await study_room_service.get_study_room(db_session, room.id)
+        assert item.booked_lesson_count == 6
+
+    @pytest.mark.asyncio
+    async def test_study_room_has_no_booked_lessons(self, db_session: AsyncSession):
+        """纯自习室不统计课程课时。"""
+        room = StudyRoom(
+            name="自习室", address="地址", status="open", room_type="study", min_price=10.0
+        )
+        db_session.add(room)
+        await db_session.flush()
+
+        item = await study_room_service.get_study_room(db_session, room.id)
+        assert item.booked_lesson_count == 0

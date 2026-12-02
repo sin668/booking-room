@@ -21,6 +21,7 @@ class StudyRoomResponse(BaseModel):
     room_type: str
     min_price: Decimal
     available_seats: int | None = None
+    booked_lesson_count: int = 0
     creator_username: str | None = None
 
     model_config = ConfigDict(from_attributes=True)

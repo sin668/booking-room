@@ -75,47 +75,47 @@
                   style="width: 100%"
                 />
               </n-form-item-gi>
-              <n-form-item-gi :span="2" label="学习室标签" :show-feedback="false">
-                <div class="w-full">
-                  <div class="flex flex-wrap gap-2">
-                    <n-tag
-                      v-for="tag in roomTagPresets"
-                      :key="tag"
-                      checkable
-                      :checked="formValues.tags.includes(tag)"
-                      :disabled="isTagDisabled(tag)"
-                      @update:checked="(checked) => toggleTag(tag, checked)"
-                    >
-                      {{ tag }}
-                    </n-tag>
-                  </div>
-                  <div class="flex items-center gap-2 mt-3">
-                    <n-input
-                      :value="customTagInput"
-                      placeholder="自定义标签，限 5 汉字/10 字母"
-                      style="width: 240px"
-                      @update:value="handleCustomTagInput"
-                      @keyup.enter="addCustomTag"
-                    />
-                    <n-button secondary @click="addCustomTag">添加</n-button>
-                    <n-text depth="3" class="text-xs">已选 {{ formValues.tags.length }}/4</n-text>
-                  </div>
-                  <div v-if="formValues.tags.length" class="flex flex-wrap gap-2 mt-3">
-                    <n-tag
-                      v-for="tag in formValues.tags"
-                      :key="tag"
-                      closable
-                      @close="removeTag(tag)"
-                    >
-                      {{ tag }}
-                    </n-tag>
-                  </div>
-                  <n-text depth="3" class="text-xs mt-2 block">
-                    最多选择 4 个标签，保存后展示在学习室详情页
-                  </n-text>
-                </div>
-              </n-form-item-gi>
             </n-grid>
+            <n-form-item label="学习室标签" :show-feedback="false" class="tag-form-item">
+              <div class="w-full">
+                <div class="flex flex-wrap gap-2">
+                  <n-tag
+                    v-for="tag in roomTagPresets"
+                    :key="tag"
+                    checkable
+                    :checked="formValues.tags.includes(tag)"
+                    :disabled="isTagDisabled(tag)"
+                    @update:checked="(checked) => toggleTag(tag, checked)"
+                  >
+                    {{ tag }}
+                  </n-tag>
+                </div>
+                <div class="flex items-center gap-2 mt-3">
+                  <n-input
+                    :value="customTagInput"
+                    placeholder="自定义标签，限 5 汉字/10 字母"
+                    style="width: 240px"
+                    @update:value="handleCustomTagInput"
+                    @keyup.enter="addCustomTag"
+                  />
+                  <n-button secondary @click="addCustomTag">添加</n-button>
+                  <n-text depth="3" class="text-xs">已选 {{ formValues.tags.length }}/4</n-text>
+                </div>
+                <div v-if="formValues.tags.length" class="flex flex-wrap gap-2 mt-3">
+                  <n-tag
+                    v-for="tag in formValues.tags"
+                    :key="tag"
+                    closable
+                    @close="removeTag(tag)"
+                  >
+                    {{ tag }}
+                  </n-tag>
+                </div>
+                <n-text depth="3" class="text-xs mt-2 block">
+                  最多选择 4 个标签，保存后展示在学习室详情页
+                </n-text>
+              </div>
+            </n-form-item>
           </n-card>
 
           <!-- 地址定位 -->
@@ -1187,6 +1187,11 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+
+  /* 与表单网格行间距（feedback 高度 24px）保持一致 */
+  .tag-form-item {
+    margin-top: 24px;
   }
 
   .map-picker-search {

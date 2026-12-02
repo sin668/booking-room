@@ -116,6 +116,9 @@
             <view>
               <view class="room-title-row">
                 <text class="room-name">{{ room.name }}</text>
+                <text :class="['room-status', room.status === 'open' ? 'status-open' : 'status-closed']">
+                  {{ room.status === 'open' ? '营业中' : '休息中' }}
+                </text>
               </view>
               <view class="room-location-row">
                 <view class="icon icon-location room-location-icon" />
@@ -754,7 +757,28 @@ export default {
 
 .room-title-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.room-status {
+  font-size: 19rpx;
+  font-weight: 500;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  flex-shrink: 0;
+  letter-spacing: 0.5rpx;
+}
+
+.status-open {
+  background: $success-light;
+  color: $success;
+}
+
+.status-closed {
+  background: $orange-light;
+  color: $orange;
 }
 
 .room-name {
@@ -785,7 +809,7 @@ export default {
 .room-address {
   flex: 1;
   min-width: 0;
-  font-size: 23rpx;
+  font-size: 21rpx;
   line-height: 1.35;
   color: $text-secondary;
   overflow: hidden;

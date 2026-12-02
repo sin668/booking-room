@@ -145,7 +145,7 @@
                     </view>
                     <view class="room-detail-item">
                       <text class="detail-value">{{ roomCourseHint(room) }}</text>
-                      <text class="detail-label">课程</text>
+                      <text class="detail-label">课程（已预订）</text>
                     </view>
                   </view>
                   <view class="room-tags">
@@ -486,7 +486,7 @@ function roomDistance(room) {
 
 function roomCourseHint(room) {
   const count = Number(room?.booked_lesson_count)
-  return Number.isFinite(count) && count > 0 ? `已预订${count}课时` : ''
+  return Number.isFinite(count) && count > 0 ? `${count}课时` : ''
 }
 
 function tagTone(index) {
@@ -1087,8 +1087,9 @@ onReachBottom(() => {
 .detail-label {
   display: block;
   margin-top: 5rpx;
-  font-size: 18rpx;
+  font-size: 16rpx;
   color: $text-muted;
+  white-space: nowrap;
 }
 
 .detail-rating {

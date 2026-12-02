@@ -507,8 +507,29 @@ function goCourseDetail(course) {
   uni.navigateTo({ url: '/pages/training/course-detail?course_id=' + course.id })
 }
 
-function goBannerDetail() {
-  uni.navigateTo({ url: '/pages/banner/detail?id=1' })
+// 记录上次 Banner 跳转的课程，保证每次点击尽量进入不同热课
+let lastBannerCourseId = 0
+
+async function goBannerDetail() {
+  try {
+    uni.showLoading({ title: '加载中', mask: true })
+    const data = await getTrainingCourses({ page: 1, page_size: 50, is_hot: true })
+    uni.hideLoading()
+    const hotCourses = (data?.items || []).filter((course) => course.is_hot)
+    if (!hotCourses.length) {
+      uni.showToast({ title: '暂无热门课程', icon: 'none' })
+      return
+    }
+    // 多个热课时排除上次进入的课程；只剩一个热课时无法避免重复
+    let candidates = hotCourses.filter((course) => course.id !== lastBannerCourseId)
+    if (!candidates.length) candidates = hotCourses
+    const course = candidates[Math.floor(Math.random() * candidates.length)]
+    lastBannerCourseId = course.id
+    uni.navigateTo({ url: '/pages/training/course-detail?course_id=' + course.id })
+  } catch {
+    uni.hideLoading()
+    uni.showToast({ title: '加载失败，请稍后重试', icon: 'none' })
+  }
 }
 
 function goTeacherDetail(teacher) {

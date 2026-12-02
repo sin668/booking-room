@@ -324,6 +324,7 @@ async def list_courses(
     category: str | None = None,
     city_id: int | None = None,
     keyword: str | None = None,
+    is_hot: bool | None = None,
 ) -> CourseListResponse:
     """返回分页课程列表，附带教室名和教师信息。
 
@@ -341,6 +342,8 @@ async def list_courses(
         filters.append(Course.category == category)
     if city_id is not None:
         filters.append(or_(StudyRoom.city_id == city_id, StudyRoom.city_id.is_(None)))
+    if is_hot is not None:
+        filters.append(Course.is_hot.is_(is_hot))
     if keyword:
         filters.append(or_(
             Course.name.ilike(f"%{keyword}%"),

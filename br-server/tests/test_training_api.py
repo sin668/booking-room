@@ -152,3 +152,17 @@ class TestCoursesAPI:
         resp = await client.get("/api/v1/training/courses?category=middleschool")
         data = resp.json()
         assert data["items"][0]["tags"] == []
+
+    async def test_list_courses_filter_is_hot(self, client: AsyncClient, seed_training_data):
+        resp = await client.get("/api/v1/training/courses?is_hot=true&page_size=50")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["total"] == 5
+        for item in data["items"]:
+            assert item["is_hot"] is True
+
+        resp = await client.get("/api/v1/training/courses?is_hot=false")
+        data = resp.json()
+        assert data["total"] == 2
+        for item in data["items"]:
+            assert item["is_hot"] is False

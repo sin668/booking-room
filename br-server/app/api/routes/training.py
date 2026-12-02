@@ -38,6 +38,7 @@ async def list_training_courses(
     ),
     city_id: int | None = Query(None, ge=1),
     keyword: str | None = Query(None, max_length=100),
+    is_hot: bool | None = Query(None),
     db: AsyncSession = Depends(get_db),
 ) -> CourseListResponse:
     return await training_service.list_courses(
@@ -47,6 +48,7 @@ async def list_training_courses(
         category=category,
         city_id=city_id,
         keyword=keyword,
+        is_hot=is_hot,
     )
 
 

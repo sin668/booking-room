@@ -41,7 +41,7 @@ class RoomCreate(BaseModel):
     description: str | None = Field(None, max_length=1000)
     cover_image: str | None = Field(None, max_length=512)
     environment_images: list[str] = Field(default_factory=list, max_length=5)
-    tags: list[str] = Field(default_factory=list, max_length=5)
+    tags: list[str] = Field(default_factory=list, max_length=4)
     business_hours: str | None = Field(None, max_length=50)
     city_id: int | None = None
     room_type: str = Field("study", pattern="^(study|training|comprehensive)$")
@@ -57,7 +57,7 @@ class RoomUpdate(BaseModel):
     description: str | None = Field(None, max_length=1000)
     cover_image: str | None = Field(None, max_length=512)
     environment_images: list[str] | None = Field(None, max_length=5)
-    tags: list[str] | None = Field(None, max_length=5)
+    tags: list[str] | None = Field(None, max_length=4)
     business_hours: str | None = Field(None, max_length=50)
     city_id: int | None = None
     room_type: str | None = Field(None, pattern="^(study|training|comprehensive)$")

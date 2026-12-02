@@ -23,7 +23,7 @@ class StudyRoom(Base):
         JSON, nullable=True, comment="环境图片 URL 列表，最多 5 张"
     )
     tags: Mapped[list | None] = mapped_column(
-        JSON, nullable=True, comment="学习室标签列表，最多 5 个"
+        JSON, nullable=True, comment="学习室标签列表，最多 4 个"
     )
     address: Mapped[str] = mapped_column(String(255), nullable=False)
     latitude: Mapped[Decimal | None] = mapped_column(Numeric(10, 7), nullable=True)

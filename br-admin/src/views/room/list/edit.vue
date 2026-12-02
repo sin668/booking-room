@@ -75,47 +75,47 @@
                   style="width: 100%"
                 />
               </n-form-item-gi>
+              <n-form-item-gi :span="2" label="学习室标签" :show-feedback="false">
+                <div class="w-full">
+                  <div class="flex flex-wrap gap-2">
+                    <n-tag
+                      v-for="tag in roomTagPresets"
+                      :key="tag"
+                      checkable
+                      :checked="formValues.tags.includes(tag)"
+                      :disabled="isTagDisabled(tag)"
+                      @update:checked="(checked) => toggleTag(tag, checked)"
+                    >
+                      {{ tag }}
+                    </n-tag>
+                  </div>
+                  <div class="flex items-center gap-2 mt-3">
+                    <n-input
+                      :value="customTagInput"
+                      placeholder="自定义标签，限 5 汉字/10 字母"
+                      style="width: 240px"
+                      @update:value="handleCustomTagInput"
+                      @keyup.enter="addCustomTag"
+                    />
+                    <n-button secondary @click="addCustomTag">添加</n-button>
+                    <n-text depth="3" class="text-xs">已选 {{ formValues.tags.length }}/4</n-text>
+                  </div>
+                  <div v-if="formValues.tags.length" class="flex flex-wrap gap-2 mt-3">
+                    <n-tag
+                      v-for="tag in formValues.tags"
+                      :key="tag"
+                      closable
+                      @close="removeTag(tag)"
+                    >
+                      {{ tag }}
+                    </n-tag>
+                  </div>
+                  <n-text depth="3" class="text-xs mt-2 block">
+                    最多选择 4 个标签，保存后展示在学习室详情页
+                  </n-text>
+                </div>
+              </n-form-item-gi>
             </n-grid>
-            <n-form-item label="学习室标签" :show-feedback="false" class="mt-2">
-              <div class="w-full">
-                <div class="flex flex-wrap gap-2">
-                  <n-tag
-                    v-for="tag in roomTagPresets"
-                    :key="tag"
-                    checkable
-                    :checked="formValues.tags.includes(tag)"
-                    :disabled="isTagDisabled(tag)"
-                    @update:checked="(checked) => toggleTag(tag, checked)"
-                  >
-                    {{ tag }}
-                  </n-tag>
-                </div>
-                <div class="flex items-center gap-2 mt-3">
-                  <n-input
-                    v-model:value="customTagInput"
-                    placeholder="输入自定义标签"
-                    :maxlength="10"
-                    style="width: 220px"
-                    @keyup.enter="addCustomTag"
-                  />
-                  <n-button secondary @click="addCustomTag">添加</n-button>
-                  <n-text depth="3" class="text-xs">已选 {{ formValues.tags.length }}/5</n-text>
-                </div>
-                <div v-if="formValues.tags.length" class="flex flex-wrap gap-2 mt-3">
-                  <n-tag
-                    v-for="tag in formValues.tags"
-                    :key="tag"
-                    closable
-                    @close="removeTag(tag)"
-                  >
-                    {{ tag }}
-                  </n-tag>
-                </div>
-                <n-text depth="3" class="text-xs mt-2 block">
-                  最多选择 5 个标签，保存后展示在学习室详情页
-                </n-text>
-              </div>
-            </n-form-item>
           </n-card>
 
           <!-- 地址定位 -->
@@ -396,7 +396,9 @@
   const environmentImages = ref<string[]>([]);
   const isPublished = ref(true);
 
-  const MAX_ROOM_TAGS = 5;
+  const MAX_ROOM_TAGS = 4;
+  // 自定义标签按显示宽度限制：汉字 2 个单位，字母/数字 1 个单位，共 10 个单位
+  const MAX_CUSTOM_TAG_UNITS = 10;
   const roomTagPresets = [
     '静音区',
     '键盘区',
@@ -586,8 +588,23 @@
     }
   }
 
+  function limitCustomTagValue(value: string) {
+    let units = 0;
+    let result = '';
+    for (const char of value) {
+      units += /[\u4e00-\u9fff\u3400-\u4dbf\u3000-\u303f\uff00-\uffef]/.test(char) ? 2 : 1;
+      if (units > MAX_CUSTOM_TAG_UNITS) break;
+      result += char;
+    }
+    return result;
+  }
+
+  function handleCustomTagInput(value: string) {
+    customTagInput.value = limitCustomTagValue(value);
+  }
+
   function addCustomTag() {
-    const tag = customTagInput.value.trim();
+    const tag = limitCustomTagValue(customTagInput.value.trim());
     if (!tag) return;
     if (formValues.tags.includes(tag)) {
       customTagInput.value = '';

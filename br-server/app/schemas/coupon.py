@@ -38,6 +38,8 @@ class CouponResponse(CouponBaseResponse):
 
 class AvailableCouponForBookingResponse(CouponBaseResponse):
     payable_amount: Decimal
+    selectable: bool = True
+    unavailable_reason: str | None = None
 
 
 class AvailableCouponsForBookingListResponse(BaseModel):

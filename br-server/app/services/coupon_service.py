@@ -105,6 +105,21 @@ def _calc_discount(coupon: Coupon, original_price: Decimal) -> Decimal:
     return _money(discount)
 
 
+def _calc_display_discount(coupon: Coupon, original_price: Decimal) -> Decimal:
+    """展示用减额：不校验满减门槛，门槛由前端按订单金额重新判定。"""
+    if coupon.type in ("amount_off", "threshold_amount_off"):
+        discount = Decimal(str(coupon.discount_amount or 0))
+    elif coupon.type == "percentage_off":
+        percent = Decimal(str(coupon.discount_percent if coupon.discount_percent is not None else 100))
+        discount = _money(original_price) * (Decimal("100") - percent) / Decimal("100")
+    else:
+        return Decimal("0.00")
+    discount = _money(discount)
+    if original_price > Decimal("0.00"):
+        discount = min(discount, _money(original_price))
+    return discount
+
+
 async def _load_user_coupons(db: AsyncSession, user_id: str) -> list[tuple[UserCoupon, Coupon]]:
     result = await db.execute(
         select(UserCoupon, Coupon)
@@ -264,20 +279,27 @@ async def list_available_coupons_for_booking(
         if not coupon.is_active:
             continue
         status = _get_coupon_status(user_coupon, coupon, now=now)
+        # 过期、未生效、已使用的券不进入选择列表；门槛等软条件由前端按订单金额判定
         if status != "available":
             continue
-        # 课程预约跳过 seat_zone 类型优惠券
-        if seat is None and coupon.scope == "seat_zone":
-            continue
-        if seat is not None and not _scope_allows(user, coupon, seat, has_history):
-            continue
-        if seat is None and not _check_scope(user, coupon, has_prior_bookings=has_history):
-            continue
-        discount_amount = _calc_discount(coupon, original_price)
-        if discount_amount <= Decimal("0.00"):
-            continue
-        if coupon.type == "threshold_amount_off" and original_price < _money(coupon.min_order_amount):
-            continue
+        # 可用券全部返回，当前订单不满足的灰显并展示原因
+        selectable = True
+        unavailable_reason = None
+        if coupon.scope == "seat_zone" and seat is None:
+            selectable = False
+            unavailable_reason = "仅限座位预约使用"
+        elif coupon.scope == "seat_zone" and coupon.seat_zone != seat.zone:
+            selectable = False
+            unavailable_reason = "仅限指定区域座位"
+        elif coupon.scope in ("first_booking", "vip_only") and not _check_scope(
+            user, coupon, has_prior_bookings=has_history
+        ):
+            selectable = False
+            unavailable_reason = (
+                "仅限首单用户" if coupon.scope == "first_booking" else "仅限VIP会员"
+            )
+        discount_amount = _calc_display_discount(coupon, original_price)
+        payable_amount = _money(max(original_price - discount_amount, Decimal("0.00")))
         items.append(
             AvailableCouponForBookingResponse(
                 id=user_coupon.id,
@@ -298,7 +320,9 @@ async def list_available_coupons_for_booking(
                 source_type=user_coupon.source_type,
                 source_activity_id=user_coupon.source_activity_id,
                 source_activity_coupon_id=user_coupon.source_activity_coupon_id,
-                payable_amount=_money(original_price - discount_amount),
+                payable_amount=payable_amount,
+                selectable=selectable,
+                unavailable_reason=unavailable_reason,
             )
         )
 

@@ -174,10 +174,12 @@ class TestAvailableCouponsAPI:
         assert resp.status_code == 200
         data = resp.json()
         assert data["original_price"] == "60.00"
-        names = [item["name"] for item in data["items"]]
-        assert "满20减3" in names
-        assert "VIP专享8折" in names
-        assert "已使用券" not in names
+        items = {item["name"]: item for item in data["items"]}
+        assert items["满20减3"]["selectable"] is True
+        assert items["VIP专享8折"]["selectable"] is True
+        # 过期券与已使用券不进入选择列表
+        assert "过期券" not in items
+        assert "已使用券" not in items
 
     @pytest.mark.asyncio
     async def test_missing_seat_returns_404(self, auth_client: AsyncClient):

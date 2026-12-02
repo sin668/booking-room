@@ -382,9 +382,9 @@
             <text class="coupon-empty-text">暂无可用卡券</text>
           </view>
           <view
-            v-for="c in availableCoupons"
+            v-for="c in couponOptions"
             :key="c.id"
-            :class="['sheet-coupon-option', { active: coupon && coupon.id === c.id }]"
+            :class="['sheet-coupon-option', { active: coupon && coupon.id === c.id, disabled: !c.selectable }]"
             @tap="selectCoupon(c)"
           >
             <view class="sheet-coupon-main">
@@ -392,7 +392,8 @@
                 <text class="sheet-coupon-name">{{ c.name }}</text>
                 <text class="coupon-discount">-¥{{ money(c.discount_amount) }}</text>
               </view>
-              <text class="sheet-coupon-desc">{{ c.description || couponMetaText(c) }}</text>
+              <text v-if="c.selectable" class="sheet-coupon-desc">{{ c.description || couponMetaText(c) }}</text>
+              <text v-else class="sheet-coupon-reason">{{ c.unavailable_reason }}</text>
             </view>
             <view class="coupon-radio">
               <view v-if="coupon && coupon.id === c.id" class="coupon-radio-dot" />
@@ -652,10 +653,33 @@ export default {
       return Number(this.walletBalance) < Number(this.priceSummary.totalPrice)
     },
 
+    couponOptions() {
+      return this.availableCoupons.map(c => {
+        const reason = this.couponUnavailableReason(c)
+        return { ...c, selectable: !reason, unavailable_reason: reason }
+      })
+    },
+
+    couponBasePrice() {
+      // 券前实付金额（全套时扣除全套优惠），未选择课时为 0
+      const summary = this.priceSummary
+      const base = (Number(summary.originalPrice) || 0) - (Number(summary.discountAmount) || 0)
+      return base > 0 ? base : 0
+    },
+
     couponSummaryText() {
       if (this.coupon) return `已选择：${this.coupon.name}`
-      if (this.availableCoupons.length) return `可用 ${this.availableCoupons.length} 张`
+      if (this.availableCoupons.length) {
+        if (this.couponBasePrice <= 0) return '请先选择课时'
+        return `可用 ${this.couponOptions.filter(c => c.selectable).length} 张`
+      }
       return '暂无可用'
+    },
+  },
+
+  watch: {
+    couponBasePrice(price) {
+      this.applyCouponForPrice(price)
     },
   },
 
@@ -739,19 +763,72 @@ export default {
           booking_type: this.bookingType,
         })
         this.availableCoupons = Array.isArray(res?.items) ? res.items : []
-        // 默认选中减额最大的可用券；用户手动操作过卡券后不再覆盖
-        if (!this.couponTouched && this.availableCoupons.length) {
-          const best = this.availableCoupons.reduce((max, c) =>
-            Number(c.discount_amount) > Number(max.discount_amount) ? c : max
-          )
-          this.coupon = best
-          this.couponDiscount = Number(best.discount_amount) || 0
-        }
+        this.applyCouponForPrice(this.couponBasePrice)
       } catch {
         this.availableCoupons = []
       } finally {
         this.couponLoading = false
       }
+    },
+
+    calcCouponDiscount(coupon, price) {
+      const p = Number(price) || 0
+      if (p <= 0) return 0
+      let discount = 0
+      if (coupon.type === 'amount_off') {
+        discount = Number(coupon.discount_amount) || 0
+      } else if (coupon.type === 'threshold_amount_off') {
+        if (p < (Number(coupon.min_order_amount) || 0)) return 0
+        discount = Number(coupon.discount_amount) || 0
+      } else if (coupon.type === 'percentage_off') {
+        const percent = coupon.discount_percent == null ? 100 : Number(coupon.discount_percent)
+        discount = (p * (100 - percent)) / 100
+      }
+      return Math.round(Math.min(discount, p) * 100) / 100
+    },
+
+    couponUnavailableReason(coupon, price) {
+      if (coupon.selectable === false) return coupon.unavailable_reason || '当前订单不可用'
+      const p = price == null ? this.couponBasePrice : Number(price) || 0
+      if (p <= 0) return '请先选择课时'
+      if (this.calcCouponDiscount(coupon, p) <= 0) {
+        const minAmount = Number(coupon.min_order_amount) || 0
+        return minAmount > 0 ? `满${minAmount}元可用` : '当前订单不可用'
+      }
+      return ''
+    },
+
+    applyCouponForPrice(price) {
+      const p = Number(price) || 0
+      if (p <= 0) {
+        this.coupon = null
+        this.couponDiscount = 0
+        return
+      }
+      // 用户手动操作过券时保留选择，但金额变化导致所选券失去资格时自动清除
+      if (this.couponTouched) {
+        if (!this.coupon) return
+        if (this.couponUnavailableReason(this.coupon, p)) {
+          this.coupon = null
+          this.couponDiscount = 0
+        } else {
+          this.couponDiscount = this.calcCouponDiscount(this.coupon, p)
+        }
+        return
+      }
+      // 自动选中满足条件且减额最大的券
+      let best = null
+      let bestDiscount = 0
+      for (const candidate of this.availableCoupons) {
+        if (this.couponUnavailableReason(candidate, p)) continue
+        const discount = this.calcCouponDiscount(candidate, p)
+        if (discount > bestDiscount) {
+          best = candidate
+          bestDiscount = discount
+        }
+      }
+      this.coupon = best
+      this.couponDiscount = best ? bestDiscount : 0
     },
 
     onSelectWeekday(day) {
@@ -839,9 +916,15 @@ export default {
     },
 
     selectCoupon(c) {
+      const coupon = this.availableCoupons.find(item => item.id === c.id) || c
+      const reason = this.couponUnavailableReason(coupon)
+      if (reason) {
+        uni.showToast({ title: reason, icon: 'none' })
+        return
+      }
       this.couponTouched = true
-      this.coupon = c
-      this.couponDiscount = Number(c.discount_amount) || 0
+      this.coupon = coupon
+      this.couponDiscount = this.calcCouponDiscount(coupon, this.couponBasePrice)
       this.closeCouponSheet()
     },
 
@@ -2269,6 +2352,23 @@ function money(value) {
 .sheet-coupon-option.active {
   border-color: $primary;
   background: $primary-soft;
+}
+
+.sheet-coupon-option.disabled {
+  background: $surface-muted;
+  opacity: 0.6;
+}
+
+.sheet-coupon-option.disabled .coupon-discount {
+  color: $text-muted;
+}
+
+.sheet-coupon-reason {
+  font-size: 23rpx;
+  color: #E64A19;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sheet-coupon-main {

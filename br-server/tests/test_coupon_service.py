@@ -220,16 +220,19 @@ class TestAvailableCouponsForBooking:
         result = await coupon_service.list_available_coupons_for_booking(
             db_session,
             USER_ID,
-            seed_room_and_seats["quiet"].id,
-            date(2026, 5, 1),
-            time(9, 0),
-            time(12, 0),
+            seat_id=seed_room_and_seats["quiet"].id,
+            date=date(2026, 5, 1),
+            start_time=time(9, 0),
+            end_time=time(12, 0),
         )
         assert result.original_price == Decimal("45.00")
         names = [item.name for item in result.items]
         assert "满20减3" in names
         assert "首单立减20" in names
-        assert "VIP专享8折" not in names
+        # 区域不匹配的券仍返回但标记不可选，供前端灰显
+        vip_item = next(item for item in result.items if item.name == "VIP专享8折")
+        assert vip_item.selectable is False
+        assert vip_item.unavailable_reason == "仅限指定区域座位"
 
     @pytest.mark.asyncio
     async def test_discount_and_zone_scope(self, db_session: AsyncSession, seed_room_and_seats, seed_coupons):
@@ -250,36 +253,39 @@ class TestAvailableCouponsForBooking:
         result = await coupon_service.list_available_coupons_for_booking(
             db_session,
             USER_ID,
-            seed_room_and_seats["vip"].id,
-            date(2026, 5, 1),
-            time(9, 0),
-            time(12, 0),
+            seat_id=seed_room_and_seats["vip"].id,
+            date=date(2026, 5, 1),
+            start_time=time(9, 0),
+            end_time=time(12, 0),
         )
         vip_item = next(item for item in result.items if item.name == "VIP专享8折")
         assert vip_item.discount_amount == Decimal("12.00")
         assert vip_item.payable_amount == Decimal("48.00")
 
     @pytest.mark.asyncio
-    async def test_threshold_too_low_excluded(self, db_session: AsyncSession, seed_room_and_seats, seed_coupons):
+    async def test_threshold_coupon_returned_for_frontend_check(self, db_session: AsyncSession, seed_room_and_seats, seed_coupons):
+        # 满减门槛由前端按订单金额判定，后端不因门槛剔除券
         result = await coupon_service.list_available_coupons_for_booking(
             db_session,
             USER_ID,
-            seed_room_and_seats["quiet"].id,
-            date(2026, 5, 1),
-            time(9, 0),
-            time(10, 0),
+            seat_id=seed_room_and_seats["quiet"].id,
+            date=date(2026, 5, 1),
+            start_time=time(9, 0),
+            end_time=time(10, 0),
         )
-        assert "满20减3" not in [item.name for item in result.items]
+        item = next(item for item in result.items if item.name == "满20减3")
+        assert item.selectable is True
+        assert item.min_order_amount == Decimal("20.00")
 
     @pytest.mark.asyncio
     async def test_expired_coupon_excluded(self, db_session: AsyncSession, seed_room_and_seats, seed_coupons):
         result = await coupon_service.list_available_coupons_for_booking(
             db_session,
             USER_ID,
-            seed_room_and_seats["quiet"].id,
-            date(2026, 5, 1),
-            time(9, 0),
-            time(12, 0),
+            seat_id=seed_room_and_seats["quiet"].id,
+            date=date(2026, 5, 1),
+            start_time=time(9, 0),
+            end_time=time(12, 0),
         )
         assert "过期券" not in [item.name for item in result.items]
 
@@ -288,14 +294,14 @@ class TestAvailableCouponsForBooking:
         result = await coupon_service.list_available_coupons_for_booking(
             db_session,
             USER_ID,
-            seed_room_and_seats["quiet"].id,
-            date(2026, 5, 1),
-            time(9, 0),
-            time(12, 0),
+            seat_id=seed_room_and_seats["quiet"].id,
+            date=date(2026, 5, 1),
+            start_time=time(9, 0),
+            end_time=time(12, 0),
         )
         names = [item.name for item in result.items]
-        assert "未生效券" not in names
         assert "停用券" not in names
+        assert "未生效券" not in names
 
     @pytest.mark.asyncio
     async def test_first_booking_excluded_with_history(self, db_session: AsyncSession, seed_room_and_seats, seed_coupons):
@@ -316,12 +322,14 @@ class TestAvailableCouponsForBooking:
         result = await coupon_service.list_available_coupons_for_booking(
             db_session,
             USER_ID,
-            seed_room_and_seats["quiet"].id,
-            date(2026, 5, 1),
-            time(9, 0),
-            time(12, 0),
+            seat_id=seed_room_and_seats["quiet"].id,
+            date=date(2026, 5, 1),
+            start_time=time(9, 0),
+            end_time=time(12, 0),
         )
-        assert "首单立减20" not in [item.name for item in result.items]
+        first_booking_item = next(item for item in result.items if item.name == "首单立减20")
+        assert first_booking_item.selectable is False
+        assert first_booking_item.unavailable_reason == "仅限首单用户"
 
     @pytest.mark.asyncio
     async def test_multiple_booking_history_rows_do_not_fail(self, db_session: AsyncSession, seed_room_and_seats, seed_coupons):
@@ -354,25 +362,26 @@ class TestAvailableCouponsForBooking:
         result = await coupon_service.list_available_coupons_for_booking(
             db_session,
             USER_ID,
-            seed_room_and_seats["vip"].id,
-            date(2026, 5, 1),
-            time(9, 0),
-            time(12, 0),
+            seat_id=seed_room_and_seats["vip"].id,
+            date=date(2026, 5, 1),
+            start_time=time(9, 0),
+            end_time=time(12, 0),
         )
 
-        names = [item.name for item in result.items]
-        assert "首单立减20" not in names
-        assert "满20减3" in names
-        assert "VIP专享8折" in names
+        items = {item.name: item for item in result.items}
+        assert items["首单立减20"].selectable is False
+        assert items["首单立减20"].unavailable_reason == "仅限首单用户"
+        assert items["满20减3"].selectable is True
+        assert items["VIP专享8折"].selectable is True
 
     @pytest.mark.asyncio
     async def test_available_result_not_include_used_coupon(self, db_session: AsyncSession, seed_room_and_seats, seed_coupons):
         result = await coupon_service.list_available_coupons_for_booking(
             db_session,
             USER_ID,
-            seed_room_and_seats["quiet"].id,
-            date(2026, 5, 1),
-            time(9, 0),
-            time(12, 0),
+            seat_id=seed_room_and_seats["quiet"].id,
+            date=date(2026, 5, 1),
+            start_time=time(9, 0),
+            end_time=time(12, 0),
         )
         assert "已使用券" not in [item.name for item in result.items]

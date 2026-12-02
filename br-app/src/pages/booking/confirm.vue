@@ -228,9 +228,9 @@
             <text class="coupon-empty-text">暂无可用卡券</text>
           </view>
           <view
-            v-for="coupon in availableCoupons"
+            v-for="coupon in couponOptions"
             :key="coupon.id"
-            :class="['sheet-coupon-option', 'sheet-coupon-item', { active: selectedCouponId === coupon.id }]"
+            :class="['sheet-coupon-option', 'sheet-coupon-item', { active: selectedCouponId === coupon.id, disabled: !coupon.selectable }]"
             @tap="selectCoupon(coupon)"
           >
             <view class="sheet-coupon-main">
@@ -238,9 +238,10 @@
                 <text class="sheet-coupon-name">{{ coupon.name }}</text>
                 <text class="coupon-discount">-¥{{ money(coupon.discount_amount) }}</text>
               </view>
-              <text class="sheet-coupon-desc">{{ coupon.description || couponMetaText(coupon) }}</text>
+              <text v-if="coupon.selectable" class="sheet-coupon-desc">{{ coupon.description || couponMetaText(coupon) }}</text>
+              <text v-else class="sheet-coupon-reason">{{ coupon.unavailable_reason }}</text>
               <text v-if="sourceText(coupon)" class="sheet-coupon-source">{{ sourceText(coupon) }}</text>
-              <text class="coupon-payable">使用后实付 ¥{{ money(coupon.payable_amount) }}</text>
+              <text v-if="coupon.selectable" class="coupon-payable">使用后实付 ¥{{ money(coupon.payable_amount) }}</text>
             </view>
             <view class="coupon-radio">
               <view v-if="selectedCouponId === coupon.id" class="coupon-radio-dot" />
@@ -380,10 +381,19 @@ export default {
       return this.money(this.walletBalance)
     },
 
+    couponOptions() {
+      return this.availableCoupons.map(coupon => {
+        const reason = this.couponUnavailableReason(coupon)
+        return { ...coupon, selectable: !reason, unavailable_reason: reason }
+      })
+    },
+
     couponSummaryText() {
       if (this.isExistingBooking) return '不可更改'
       if (this.selectedCoupon) return `已选择：${this.selectedCoupon.name}`
-      if (this.availableCoupons.length) return `可用 ${this.availableCoupons.length} 张`
+      if (this.availableCoupons.length) {
+        return `可用 ${this.couponOptions.filter(coupon => coupon.selectable).length} 张`
+      }
       return '暂无可用'
     },
 
@@ -489,13 +499,22 @@ export default {
           this.selectedCoupon = refreshed || null
           if (!refreshed) this.selectedCouponId = null
         }
-        // 默认选中减额最大的可用券；用户手动操作过卡券后不再覆盖
+        // 默认选中满足条件且减额最大的券；用户手动操作过卡券后不再覆盖
         if (!this.couponTouched && !this.selectedCouponId && this.availableCoupons.length) {
-          const best = this.availableCoupons.reduce((max, coupon) =>
-            Number(coupon.discount_amount) > Number(max.discount_amount) ? coupon : max
-          )
-          this.selectedCouponId = best.id
-          this.selectedCoupon = best
+          let best = null
+          let bestDiscount = 0
+          for (const coupon of this.availableCoupons) {
+            if (this.couponUnavailableReason(coupon)) continue
+            const discount = Number(coupon.discount_amount) || 0
+            if (discount > bestDiscount) {
+              best = coupon
+              bestDiscount = discount
+            }
+          }
+          if (best) {
+            this.selectedCouponId = best.id
+            this.selectedCoupon = best
+          }
         }
       } catch {
         if (requestId !== this.couponRequestId) return
@@ -527,7 +546,23 @@ export default {
       }
     },
 
+    couponUnavailableReason(coupon) {
+      if (coupon.selectable === false) return coupon.unavailable_reason || '当前订单不可用'
+      const price = Number(this.originalPrice) || 0
+      if (price <= 0) return '当前订单不可用'
+      if (coupon.type === 'threshold_amount_off' && price < (Number(coupon.min_order_amount) || 0)) {
+        return `满${Number(coupon.min_order_amount)}元可用`
+      }
+      if ((Number(coupon.discount_amount) || 0) <= 0) return '当前订单不可用'
+      return ''
+    },
+
     selectCoupon(coupon) {
+      const reason = this.couponUnavailableReason(coupon)
+      if (reason) {
+        uni.showToast({ title: reason, icon: 'none' })
+        return
+      }
       this.couponTouched = true
       this.selectedCouponId = coupon.id
       this.selectedCoupon = coupon
@@ -1180,6 +1215,24 @@ export default {
 .sheet-coupon-option.active {
   border-color: $primary;
   background: $primary-soft;
+}
+
+.sheet-coupon-option.disabled {
+  background: $surface-muted;
+  opacity: 0.6;
+}
+
+.sheet-coupon-option.disabled .coupon-discount {
+  color: $text-muted;
+}
+
+.sheet-coupon-reason {
+  max-width: 100%;
+  font-size: 23rpx;
+  color: #E64A19;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sheet-coupon-item {

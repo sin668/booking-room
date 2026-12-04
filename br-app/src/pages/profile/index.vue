@@ -511,15 +511,16 @@ export default {
 
 .avatar-vip-crown {
   position: absolute;
-  top: -44rpx;
-  right: -32rpx;
+  top: -23rpx;
+  right: -15rpx;
   z-index: 2;
-  width: 113rpx;
-  height: 78rpx;
+  width: 91rpx;
+  height: 62rpx;
   transform: rotate(12deg);
   transform-origin: 52.6% 91.6%;
+  opacity: 0.85;
   pointer-events: none;
-  filter: drop-shadow(0 1px 2px rgba(122, 74, 0, 0.4));
+  filter: drop-shadow(0 1px 1.5px rgba(122, 74, 0, 0.3));
 }
 
 .avatar-text {

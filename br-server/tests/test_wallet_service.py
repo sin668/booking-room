@@ -659,3 +659,67 @@ async def test_redeem_promo_code_invalid(
         await wallet_service.redeem_promo_code("INVALID")
 
     assert exc_info.value.detail == "Invalid promo code"
+
+
+async def test_create_recharge_order_applies_200_tier_bonus(
+    wallet_service: WalletService,
+    mock_db: AsyncMock,
+) -> None:
+    user_id = _test_user_id()
+    user = SimpleNamespace(id=user_id, balance=Decimal("0.00"), wechat_openid="openid-1")
+    mock_db.execute = AsyncMock(return_value=_mock_scalar_result(user))
+    mock_db.flush = AsyncMock()
+
+    await wallet_service.create_recharge_order(user_id, 200, "wechat")
+
+    transaction = mock_db.add.call_args.args[0]
+    assert transaction.amount == Decimal("200.00")
+    assert transaction.bonus_amount == Decimal("10.00")
+
+
+async def test_create_recharge_order_applies_500_tier_bonus(
+    wallet_service: WalletService,
+    mock_db: AsyncMock,
+) -> None:
+    user_id = _test_user_id()
+    user = SimpleNamespace(id=user_id, balance=Decimal("0.00"), wechat_openid="openid-1")
+    mock_db.execute = AsyncMock(return_value=_mock_scalar_result(user))
+    mock_db.flush = AsyncMock()
+
+    await wallet_service.create_recharge_order(user_id, 500, "wechat")
+
+    transaction = mock_db.add.call_args.args[0]
+    assert transaction.bonus_amount == Decimal("30.00")
+
+
+async def test_create_recharge_order_no_tier_bonus_below_200(
+    wallet_service: WalletService,
+    mock_db: AsyncMock,
+) -> None:
+    user_id = _test_user_id()
+    user = SimpleNamespace(id=user_id, balance=Decimal("0.00"), wechat_openid="openid-1")
+    mock_db.execute = AsyncMock(return_value=_mock_scalar_result(user))
+    mock_db.flush = AsyncMock()
+
+    await wallet_service.create_recharge_order(user_id, 100, "wechat")
+
+    transaction = mock_db.add.call_args.args[0]
+    assert transaction.bonus_amount == Decimal("0.00")
+
+
+async def test_create_recharge_order_takes_larger_of_tier_and_promo(
+    wallet_service: WalletService,
+    mock_db: AsyncMock,
+) -> None:
+    user_id = _test_user_id()
+    user = SimpleNamespace(id=user_id, balance=Decimal("0.00"), wechat_openid="openid-1")
+    mock_db.execute = AsyncMock(return_value=_mock_scalar_result(user))
+    mock_db.flush = AsyncMock()
+    wallet_service._validate_promo_code = AsyncMock(
+        return_value=(Decimal("5.00"), 1)
+    )
+
+    await wallet_service.create_recharge_order(user_id, 200, "wechat", promo_code="PROMO")
+
+    transaction = mock_db.add.call_args.args[0]
+    assert transaction.bonus_amount == Decimal("10.00")

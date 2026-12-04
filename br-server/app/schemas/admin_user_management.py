@@ -32,6 +32,7 @@ class AdminUserListItem(BaseModel):
     nickname: str | None = None
     user_source: str
     user_type: str = "normal-user"
+    membership_level: str = "none"
     username: str | None = None
     email: str | None = None
     status: str

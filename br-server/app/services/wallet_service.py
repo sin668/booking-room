@@ -151,6 +151,14 @@ def _now_for_coupon_db() -> datetime:
     return datetime.now(CHINA_TIMEZONE).replace(tzinfo=None)
 
 
+def _recharge_tier_bonus(amount: Decimal) -> Decimal:
+    if amount >= Decimal("500"):
+        return Decimal("30.00")
+    if amount >= Decimal("200"):
+        return Decimal("10.00")
+    return Decimal("0.00")
+
+
 class WalletService:
     def __init__(
         self,
@@ -253,17 +261,19 @@ class WalletService:
         if not getattr(user, "wechat_openid", None):
             raise WechatOpenIdRequiredError("WeChat OpenID is required")
 
+        amount_decimal = Decimal(str(amount)).quantize(Decimal("0.01"))
         bonus_amount = Decimal("0")
         promo_code_id = None
         if promo_code:
             bonus_amount, promo_code_id = await self._validate_promo_code(
                 promo_code, amount
             )
+        bonus_amount = max(bonus_amount, _recharge_tier_bonus(amount_decimal))
 
         transaction = await self._wallet_repository.create_transaction(
             user_id=str(user_id),
             transaction_type="recharge",
-            amount=Decimal(str(amount)).quantize(Decimal("0.01")),
+            amount=amount_decimal,
             bonus_amount=bonus_amount,
             order_id=str(uuid.uuid4()),
             status="pending",

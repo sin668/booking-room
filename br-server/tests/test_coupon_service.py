@@ -5,12 +5,14 @@ from decimal import Decimal
 import uuid
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.booking import Booking
 from app.models.coupon import Coupon, UserCoupon
 from app.models.seat import Seat
 from app.models.study_room import StudyRoom
+from app.models.user import User
 from app.services import coupon_service
 
 
@@ -385,3 +387,114 @@ class TestAvailableCouponsForBooking:
             end_time=time(12, 0),
         )
         assert "已使用券" not in [item.name for item in result.items]
+
+
+async def _seed_claim_user(db_session: AsyncSession) -> User:
+    user = User(
+        id=uuid.UUID(USER_ID),
+        phone="13800138000",
+        nickname="新用户",
+        password_hash="hashed",
+    )
+    db_session.add(user)
+    await db_session.flush()
+    return user
+
+
+async def _seed_new_user_coupon(
+    db_session: AsyncSession,
+    *,
+    is_active: bool = True,
+    expires_at: datetime | None = None,
+) -> Coupon:
+    coupon = Coupon(
+        name=coupon_service.NEW_USER_COUPON_NAME,
+        description="新用户专享，首单立减10元",
+        type="amount_off",
+        discount_amount=Decimal("10.00"),
+        discount_percent=None,
+        min_order_amount=Decimal("0.00"),
+        scope="first_booking",
+        seat_zone=None,
+        valid_from=NOW - timedelta(days=1),
+        expires_at=expires_at or NOW + timedelta(days=30),
+        is_active=is_active,
+    )
+    db_session.add(coupon)
+    await db_session.flush()
+    return coupon
+
+
+class TestClaimNewUserCoupon:
+    @pytest.mark.asyncio
+    async def test_claim_success(self, db_session: AsyncSession):
+        await _seed_claim_user(db_session)
+        coupon = await _seed_new_user_coupon(db_session)
+
+        result = await coupon_service.claim_new_user_coupon(db_session, USER_ID)
+
+        assert result.coupon_id == coupon.id
+        assert result.name == coupon_service.NEW_USER_COUPON_NAME
+        assert result.status == "available"
+        assert result.source_type == "new_user_banner"
+        saved = await db_session.scalar(
+            select(UserCoupon).where(UserCoupon.user_id == USER_ID)
+        )
+        assert saved is not None
+        assert saved.coupon_id == coupon.id
+        assert saved.status == "available"
+
+    @pytest.mark.asyncio
+    async def test_claim_twice_rejected(self, db_session: AsyncSession):
+        await _seed_claim_user(db_session)
+        coupon = await _seed_new_user_coupon(db_session)
+        db_session.add(UserCoupon(user_id=USER_ID, coupon_id=coupon.id, status="used"))
+        await db_session.flush()
+
+        with pytest.raises(coupon_service.CouponAlreadyClaimedError) as exc_info:
+            await coupon_service.claim_new_user_coupon(db_session, USER_ID)
+
+        assert str(exc_info.value) == "您已领取过该优惠券"
+
+    @pytest.mark.asyncio
+    async def test_claim_rejected_for_user_with_booking_history(self, db_session: AsyncSession):
+        await _seed_claim_user(db_session)
+        await _seed_new_user_coupon(db_session)
+        db_session.add(
+            Booking(
+                user_id=USER_ID,
+                room_id=1,
+                date=date(2026, 12, 1),
+                start_time=time(9, 0),
+                end_time=time(10, 0),
+                status="in_progress",
+                total_price=Decimal("10.00"),
+            )
+        )
+        await db_session.flush()
+
+        with pytest.raises(coupon_service.CouponNotEligibleError) as exc_info:
+            await coupon_service.claim_new_user_coupon(db_session, USER_ID)
+
+        assert str(exc_info.value) == "仅限新用户领取"
+
+    @pytest.mark.asyncio
+    async def test_claim_rejected_when_template_missing(self, db_session: AsyncSession):
+        await _seed_claim_user(db_session)
+
+        with pytest.raises(coupon_service.CouponUnavailableError) as exc_info:
+            await coupon_service.claim_new_user_coupon(db_session, USER_ID)
+
+        assert str(exc_info.value) == "活动暂未开放"
+
+    @pytest.mark.asyncio
+    async def test_claim_rejected_when_template_expired(self, db_session: AsyncSession):
+        await _seed_claim_user(db_session)
+        await _seed_new_user_coupon(
+            db_session, expires_at=NOW - timedelta(hours=1)
+        )
+
+        with pytest.raises(coupon_service.CouponUnavailableError) as exc_info:
+            await coupon_service.claim_new_user_coupon(db_session, USER_ID)
+
+        assert str(exc_info.value) == "活动已结束"

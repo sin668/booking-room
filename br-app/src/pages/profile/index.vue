@@ -7,9 +7,15 @@
           <view class="settings-dot" />
           <view class="settings-dot" />
         </view>
-        <view class="avatar">
-          <image v-if="userStore.avatar" class="avatar-image" :src="userStore.avatar" mode="aspectFill" />
-          <text v-else class="avatar-text">{{ avatarText }}</text>
+        <view class="avatar-wrap" :class="{ 'is-vip': userStore.isVip }" @tap="onTapAvatar">
+          <view class="avatar">
+            <image v-if="userStore.avatar" class="avatar-image" :src="userStore.avatar" mode="aspectFill" />
+            <text v-else class="avatar-text">{{ avatarText }}</text>
+          </view>
+          <view v-if="userStore.isVip" class="avatar-vip-badge">
+            <view class="avatar-vip-shine" />
+            <text class="avatar-vip-text">VIP</text>
+          </view>
         </view>
         <view class="user-info">
           <view class="name-row">
@@ -273,6 +279,16 @@ export default {
     navigateTo(url) {
       uni.navigateTo({ url })
     },
+    onTapAvatar() {
+      if (!this.userStore.avatar) {
+        uni.showToast({ title: '暂无头像', icon: 'none' })
+        return
+      }
+      uni.previewImage({
+        urls: [this.userStore.avatar],
+        current: this.userStore.avatar,
+      })
+    },
     goToOrders() {
       uni.navigateTo({ url: '/pages-sub/orders/index?currentTab=in_progress' })
     },
@@ -470,6 +486,12 @@ export default {
   background: rgba(255, 255, 255, 0.78);
 }
 
+.avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+  z-index: 1;
+}
+
 .avatar {
   width: 128rpx;
   height: 128rpx;
@@ -479,9 +501,51 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  position: relative;
-  z-index: 1;
+  box-sizing: border-box;
+}
+
+.avatar-wrap.is-vip .avatar {
+  border-color: rgba(245, 206, 91, 0.95);
+  box-shadow: 0 0 0 3rpx rgba(245, 206, 91, 0.28), 0 10rpx 22rpx rgba(90, 56, 0, 0.26);
+}
+
+.avatar-vip-badge {
+  position: absolute;
+  top: -18rpx;
+  right: -24rpx;
+  z-index: 2;
+  height: 34rpx;
+  padding: 0 14rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6rpx 6rpx 6rpx 999rpx;
+  background: linear-gradient(135deg, #fff3c4 0%, #f5ce5b 42%, #c8941f 100%);
+  border: 2rpx solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6rpx 14rpx rgba(90, 56, 0, 0.3), inset 0 1rpx 0 rgba(255, 255, 255, 0.85);
+  transform: rotate(8deg);
+  transform-origin: right bottom;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.avatar-vip-shine {
+  position: absolute;
+  top: 0;
+  left: -30%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.7) 50%, transparent 100%);
+  transform: skewX(-18deg);
+}
+
+.avatar-vip-text {
+  font-size: 18rpx;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: 1.5rpx;
+  color: #5c3a00;
+  text-shadow: 0 1rpx 0 rgba(255, 255, 255, 0.55);
 }
 
 .avatar-text {

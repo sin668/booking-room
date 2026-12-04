@@ -92,134 +92,6 @@
         </view>
       </view>
 
-      <!-- 关注自习室 -->
-      <view v-if="followedStudyRooms.length > 0" class="section">
-        <view class="section-header">
-          <text class="section-title">关注自习室</text>
-          <text class="section-more" @tap="onTapFavorites">查看更多</text>
-        </view>
-        <view class="room-list">
-          <view
-            v-for="room in followedStudyRooms"
-            :key="room.id"
-            class="room-card"
-            @tap="onTapRoom(room)"
-          >
-            <image class="room-cover" :src="roomCover(room)" mode="aspectFill" />
-            <view class="room-info">
-              <text class="room-name">{{ room.name }}</text>
-              <view class="room-address-row">
-                <view class="icon icon-location room-address-icon" />
-                <text class="room-address">{{ room.address || '地址待完善' }}</text>
-              </view>
-              <view class="room-meta">
-                <text class="room-tag">在线选座</text>
-                <text :class="['room-price', { muted: !roomPriceText(room) }]">
-                  {{ roomPriceText(room) || '查看详情' }}
-                </text>
-              </view>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <!-- 关注培训室 -->
-      <view v-if="followedTrainingRooms.length > 0" class="section">
-        <view class="section-header">
-          <text class="section-title">关注培训室</text>
-          <text class="section-more" @tap="onTapFavorites">查看更多</text>
-        </view>
-        <view class="room-list">
-          <view
-            v-for="room in followedTrainingRooms"
-            :key="'tr-' + room.id"
-            class="room-card"
-            @tap="onTapRoom(room)"
-          >
-            <image class="room-cover" :src="roomCover(room)" mode="aspectFill" />
-            <view class="room-info">
-              <text class="room-name">{{ room.name }}</text>
-              <view class="room-address-row">
-                <view class="icon icon-location room-address-icon" />
-                <text class="room-address">{{ room.address || '地址待完善' }}</text>
-              </view>
-              <view class="room-meta">
-                <text class="room-tag purple">培训室</text>
-                <text :class="['room-price', { muted: !roomPriceText(room) }]">
-                  {{ roomPriceText(room) || '查看详情' }}
-                </text>
-              </view>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <!-- 关注课程 -->
-      <view v-if="followedCourses.length > 0" class="section">
-        <view class="section-header">
-          <text class="section-title">关注课程</text>
-          <text class="section-more" @tap="onTapFavorites">查看更多</text>
-        </view>
-        <view class="room-list">
-          <view
-            v-for="course in followedCourses"
-            :key="'c-' + course.id"
-            class="room-card"
-            @tap="onTapCourse(course)"
-          >
-            <image
-              v-if="course.cover_image"
-              class="room-cover"
-              :src="course.cover_image"
-              mode="aspectFill"
-            />
-            <view v-else class="room-cover course-ph">
-              <view class="course-ph-icon" />
-            </view>
-            <view class="room-info">
-              <text class="room-name">{{ course.name }}</text>
-              <text v-if="course.description" class="room-address">{{ course.description }}</text>
-              <view class="room-meta">
-                <text v-if="Number(course.min_price) > 0" class="room-price">¥{{ course.min_price }}起</text>
-                <text v-else class="room-tag green">免费</text>
-                <view class="icon icon-arrow-right room-arrow" />
-              </view>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <!-- 关注教师 -->
-      <view v-if="followedTeachers.length > 0" class="section">
-        <view class="section-header">
-          <text class="section-title">关注教师</text>
-          <text class="section-more" @tap="onTapFavorites">查看更多</text>
-        </view>
-        <view class="teacher-mini-list">
-          <view
-            v-for="teacher in followedTeachers"
-            :key="'t-' + teacher.id"
-            class="teacher-mini-card"
-            @tap="onTapTeacher(teacher)"
-          >
-            <image
-              v-if="teacher.cover_image"
-              class="teacher-mini-avatar"
-              :src="teacher.cover_image"
-              mode="aspectFill"
-            />
-            <view v-else class="teacher-mini-avatar-ph">
-              <text class="teacher-mini-avatar-text">{{ (teacher.name || 'T').charAt(0) }}</text>
-            </view>
-            <view class="teacher-mini-info">
-              <text class="teacher-mini-name">{{ teacher.name }}</text>
-              <text v-if="teacher.description" class="teacher-mini-desc">{{ teacher.description }}</text>
-            </view>
-            <view class="icon icon-arrow-right teacher-mini-arrow" />
-          </view>
-        </view>
-      </view>
-
       <!-- Hot activities -->
       <view v-if="activities.length > 0" class="section">
         <view class="section-header">
@@ -253,19 +125,12 @@
 import { getBanners } from '@/api/banners'
 import { getActivities } from '@/api/activities'
 import { getNotificationUnreadSummary } from '@/api/notifications'
+import { claimNewUserCoupon } from '@/api/coupons'
 import { StoreName, TUIStore } from '@tencentcloud/chat-uikit-engine-lite'
 import { ensureIM } from '@/utils/im'
 import { useCityStore } from '@/store/modules/city'
-import { getAllFollowedCategories } from '@/services/followedRooms'
-import { formatRoomMinPrice } from '@/utils/formatters'
-import { isLoggedIn } from '@/utils/auth'
+import { isLoggedIn, ensureLogin } from '@/utils/auth'
 import { getWindowInfo } from '@/utils/systemInfo'
-
-const REAL_ROOM_COVERS = [
-  'https://images.unsplash.com/photo-1497366216548-37526070297c?w=720&h=520&fit=crop&q=85',
-  'https://images.unsplash.com/photo-1524758631624-e2822e304c36?w=720&h=520&fit=crop&q=85',
-  'https://images.unsplash.com/photo-1527192491265-7e15c55b1ed2?w=720&h=520&fit=crop&q=85',
-]
 
 export default {
   data() {
@@ -278,10 +143,6 @@ export default {
       banners: [],
       currentBanner: 0,
       activities: [],
-      followedStudyRooms: [],
-      followedTrainingRooms: [],
-      followedCourses: [],
-      followedTeachers: [],
       lastCityId: null,
       quickEntries: [
         { label: '钱包充值', iconClass: 'icon-wallet', bgColor: 'rgba(79,110,247,0.1)', color: '#4F6EF7', path: '/pages-sub/recharge/index' },
@@ -334,7 +195,6 @@ export default {
       if (cityChanged) {
         this.lastCityId = this.currentCityId
       }
-      this.loadFollowedRooms()
       await Promise.allSettled([
         this.loadNotificationUnreadSummary(),
         this.loadIMUnread(),
@@ -400,35 +260,6 @@ export default {
       }
     },
 
-    async loadFollowedRooms() {
-      // 关注列表是登录态数据，游客跳过
-      if (!isLoggedIn()) return
-      const cityId = this.currentCityId == null ? null : Number(this.currentCityId)
-      try {
-        // 城市过滤由服务端统一处理（含无城市归属房间的豁免），与培训课程页口径一致
-        const categories = await getAllFollowedCategories(cityId)
-        this.followedStudyRooms = categories.studyRooms.slice(0, 2)
-        this.followedTrainingRooms = categories.trainingRooms.slice(0, 2)
-        this.followedCourses = categories.courses.slice(0, 2)
-        this.followedTeachers = categories.teachers.slice(0, 2)
-      } catch {
-        this.followedStudyRooms = []
-        this.followedTrainingRooms = []
-        this.followedCourses = []
-        this.followedTeachers = []
-      }
-    },
-
-    roomCover(room) {
-      if (room.cover_image) return room.cover_image
-      const key = Number(room.id || 0)
-      return REAL_ROOM_COVERS[key % REAL_ROOM_COVERS.length]
-    },
-
-    roomPriceText(room) {
-      return formatRoomMinPrice(room)
-    },
-
     onBannerChange(e) {
       this.currentBanner = e.detail.current
     },
@@ -444,8 +275,22 @@ export default {
 
     onTapBanner(banner) {
       if (!banner.link_type || banner.link_type === 'none') return
+      if (banner.link_type === 'claim_new_user_coupon') {
+        this.onClaimNewUserCoupon()
+        return
+      }
       if (banner.link_type === 'page' && banner.link_value) {
         uni.navigateTo({ url: banner.link_value })
+      }
+    },
+
+    async onClaimNewUserCoupon() {
+      if (!ensureLogin()) return
+      try {
+        await claimNewUserCoupon()
+        uni.showToast({ title: '领取成功，已放入卡券包', icon: 'none' })
+      } catch (error) {
+        uni.showToast({ title: error?.detail || '领取失败，请稍后重试', icon: 'none' })
       }
     },
 
@@ -467,28 +312,6 @@ export default {
     onTapActivity(activity) {
       if (!activity?.id) return
       uni.navigateTo({ url: `/pages-sub/activity/detail?id=${activity.id}` })
-    },
-
-    onTapMoreRooms() {
-      uni.navigateTo({ url: '/pages-sub/favorites/index' })
-    },
-
-    onTapFavorites() {
-      uni.navigateTo({ url: '/pages-sub/favorites/index' })
-    },
-
-    onTapCourse(course) {
-      if (!course?.id) return
-      uni.navigateTo({ url: `/pages/training/course-detail?course_id=${course.id}` })
-    },
-
-    onTapTeacher(teacher) {
-      if (!teacher?.id) return
-      uni.navigateTo({ url: `/pages-sub/teacher/profile?teacher_id=${teacher.id}` })
-    },
-
-    onTapRoom(room) {
-      uni.navigateTo({ url: `/pages/booking/detail?room_id=${room.id}` })
     },
 
     onTapLocation() {
@@ -861,286 +684,6 @@ export default {
   display: flex;
   align-items: center;
   gap: 4rpx;
-}
-
-/* Room list */
-.room-list {
-  display: flex;
-  flex-direction: column;
-  gap: 18rpx;
-  padding: 0 28rpx;
-}
-
-.room-card {
-  display: flex;
-  min-height: 188rpx;
-  overflow: hidden;
-  border-radius: 26rpx;
-  background: $surface;
-  box-shadow: $shadow-card;
-  border: 1rpx solid $border-soft;
-  transition: transform 0.2s;
-}
-
-.room-card:active {
-  transform: scale(0.98);
-}
-
-.room-cover {
-  width: 184rpx;
-  height: 188rpx;
-  flex-shrink: 0;
-  background: $bg-hero;
-}
-
-.room-info {
-  flex: 1;
-  min-width: 0;
-  padding: 20rpx 22rpx;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.room-name {
-  font-size: 28rpx;
-  font-weight: 700;
-  color: $text-primary;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.room-address-row {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  margin-top: 10rpx;
-}
-
-.room-address-icon {
-  flex-shrink: 0;
-  margin-right: 6rpx;
-  font-size: 22rpx;
-  color: $text-muted;
-}
-
-.room-address {
-  flex: 1;
-  min-width: 0;
-  font-size: 23rpx;
-  color: $text-secondary;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.room-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
-  margin-top: 14rpx;
-}
-
-.room-tag {
-  flex-shrink: 0;
-  padding: 6rpx 12rpx;
-  border-radius: 14rpx;
-  background: rgba(79, 110, 247, 0.08);
-  font-size: 20rpx;
-  color: $primary;
-}
-
-.room-tag.purple {
-  background: rgba(108, 92, 231, 0.08);
-  color: $purple;
-}
-
-.room-tag.green {
-  background: rgba(7, 193, 96, 0.08);
-  color: $success;
-}
-
-.room-price {
-  font-size: 26rpx;
-  font-weight: 700;
-  color: $danger;
-}
-
-.room-price.muted {
-  font-size: 22rpx;
-  font-weight: 600;
-  color: $primary;
-}
-
-.room-arrow {
-  font-size: 24rpx;
-  color: $text-muted;
-}
-
-.course-ph {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, rgba(79, 110, 247, 0.08), rgba(108, 92, 231, 0.06));
-}
-
-.course-ph-icon {
-  width: 56rpx;
-  height: 56rpx;
-  border: 4rpx solid $primary;
-  border-radius: 12rpx;
-  position: relative;
-}
-
-.course-ph-icon::after {
-  content: '';
-  position: absolute;
-  left: 10rpx;
-  right: 10rpx;
-  top: 50%;
-  height: 4rpx;
-  background: $primary;
-  border-radius: 2rpx;
-}
-
-/* Teacher mini list */
-.teacher-mini-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-  padding: 0 28rpx;
-}
-
-.teacher-mini-card {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-  padding: 20rpx 24rpx;
-  border-radius: 24rpx;
-  background: $surface;
-  box-shadow: $shadow-card;
-  border: 1rpx solid $border-soft;
-  transition: transform 0.2s;
-}
-
-.teacher-mini-card:active {
-  transform: scale(0.98);
-}
-
-.teacher-mini-avatar {
-  width: 88rpx;
-  height: 88rpx;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: $bg-hero;
-}
-
-.teacher-mini-avatar-ph {
-  width: 88rpx;
-  height: 88rpx;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: linear-gradient(135deg, $primary, $purple);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.teacher-mini-avatar-text {
-  font-size: 34rpx;
-  font-weight: 700;
-  color: #fff;
-}
-
-.teacher-mini-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.teacher-mini-name {
-  font-size: 28rpx;
-  font-weight: 700;
-  color: $text-primary;
-  display: block;
-}
-
-.teacher-mini-desc {
-  display: block;
-  font-size: 22rpx;
-  color: $text-secondary;
-  margin-top: 6rpx;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.teacher-mini-arrow {
-  font-size: 24rpx;
-  color: $text-muted;
-  flex-shrink: 0;
-}
-
-.empty-rooms {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 200rpx;
-  margin: 0 28rpx;
-  border-radius: 22rpx;
-  background: $surface;
-}
-
-.empty-rooms-title {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: $text-primary;
-}
-
-.empty-rooms-text {
-  margin-top: 8rpx;
-  font-size: 22rpx;
-  color: $text-muted;
-}
-
-.skeleton-block,
-.skeleton-line {
-  background: linear-gradient(90deg, var(--bg-hero) 0%, var(--surface-soft) 48%, var(--bg-hero) 100%);
-  background-size: 200% 100%;
-  animation: skeleton-loading 1.2s ease-in-out infinite;
-}
-
-.room-card-skeleton .room-info {
-  justify-content: center;
-  gap: 16rpx;
-}
-
-.skeleton-line {
-  height: 22rpx;
-  border-radius: 11rpx;
-}
-
-.skeleton-line.long {
-  width: 70%;
-}
-
-.skeleton-line.medium {
-  width: 56%;
-}
-
-.skeleton-line.short {
-  width: 42%;
-}
-
-@keyframes skeleton-loading {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
 }
 
 /* Activity grid */

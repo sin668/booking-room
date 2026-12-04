@@ -32,6 +32,7 @@
             <text class="amount-text">{{ isCustomAmount ? `¥${selectedAmount}` : '自定义' }}</text>
           </view>
         </view>
+        <text v-if="tierBonusText" class="tier-bonus">{{ tierBonusText }}</text>
       </view>
 
       <view class="payment-card">
@@ -130,6 +131,13 @@ export default {
       return !this.amounts.includes(Number(this.selectedAmount))
     },
 
+    tierBonusText() {
+      const amount = Number(this.selectedAmount)
+      if (amount >= 500) return '充值500及以上送30元，共计到账530元'
+      if (amount >= 200) return '充值200及以上送10元，共计到账210元'
+      return ''
+    },
+
     rechargeButtonText() {
       return `立即充值 ¥${this.formatAmount(this.selectedAmount)}`
     },
@@ -157,15 +165,17 @@ export default {
 
   onLoad(options = {}) {
     if (!ensureLogin()) return
-    this.applyVipSourceOptions(options)
+    this.applyAmountOption(options)
     this.loadBalance()
   },
 
   methods: {
-    applyVipSourceOptions(options) {
-      if (options.source !== 'vip') return
-      const amount = Number(options.amount || 100)
-      if (this.isValidAmount(amount, String(amount))) {
+    applyAmountOption(options) {
+      const rawAmount =
+        options.amount != null ? String(options.amount) : options.source === 'vip' ? '100' : ''
+      if (!rawAmount) return
+      const amount = Number(rawAmount)
+      if (this.isValidAmount(amount, rawAmount)) {
         this.selectedAmount = amount
       }
     },
@@ -485,6 +495,17 @@ export default {
 
 .amount-btn.custom.selected .amount-text {
   color: $primary;
+}
+
+.tier-bonus {
+  display: block;
+  margin-top: 20rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 16rpx;
+  background: rgba(255, 165, 0, 0.1);
+  color: #b26a00;
+  font-size: 24rpx;
+  line-height: 34rpx;
 }
 
 .payment-card,

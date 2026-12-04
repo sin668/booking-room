@@ -80,6 +80,7 @@ export interface UserListItem {
   nickname: string | null;
   user_source: UserSource;
   user_type: UserType;
+  membership_level: string;
   username: string | null;
   email: string | null;
   status: string;

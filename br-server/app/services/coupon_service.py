@@ -32,6 +32,17 @@ class CouponUnavailableError(CouponError):
     pass
 
 
+class CouponAlreadyClaimedError(CouponError):
+    pass
+
+
+class CouponNotEligibleError(CouponError):
+    pass
+
+
+NEW_USER_COUPON_NAME = "新用户首单立减10"
+
+
 class BookingCouponCalculation(NamedTuple):
     original_price: Decimal
     discount_amount: Decimal
@@ -178,6 +189,51 @@ async def list_user_coupons(
         if status is None or item.status == status:
             items.append(item)
     return items
+
+
+async def claim_new_user_coupon(
+    db: AsyncSession, user_id: str | uuid.UUID
+) -> CouponResponse:
+    normalized_user_id = uuid.UUID(str(user_id))
+    user_result = await db.execute(
+        select(User).where(User.id == normalized_user_id).with_for_update()
+    )
+    if user_result.scalar_one_or_none() is None:
+        raise CouponNotFoundError("用户不存在")
+
+    coupon = await db.scalar(
+        select(Coupon).where(Coupon.name == NEW_USER_COUPON_NAME)
+    )
+    if coupon is None or not coupon.is_active:
+        raise CouponUnavailableError("活动暂未开放")
+
+    now = _now()
+    if _ensure_aware(coupon.valid_from) > now:
+        raise CouponUnavailableError("活动暂未开放")
+    if _ensure_aware(coupon.expires_at) < now:
+        raise CouponUnavailableError("活动已结束")
+
+    if await _has_booking_history(db, str(normalized_user_id)):
+        raise CouponNotEligibleError("仅限新用户领取")
+
+    existing = await db.scalar(
+        select(UserCoupon).where(
+            UserCoupon.user_id == str(normalized_user_id),
+            UserCoupon.coupon_id == coupon.id,
+        )
+    )
+    if existing is not None:
+        raise CouponAlreadyClaimedError("您已领取过该优惠券")
+
+    user_coupon = UserCoupon(
+        user_id=str(normalized_user_id),
+        coupon_id=coupon.id,
+        status="available",
+        source_type="new_user_banner",
+    )
+    db.add(user_coupon)
+    await db.flush()
+    return _to_response(user_coupon, coupon, now=now)
 
 
 async def _has_booking_history(db: AsyncSession, user_id: str) -> bool:

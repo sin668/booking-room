@@ -1,5 +1,6 @@
+## Purpose
+Define the recharge page UI behavior: balance display, amount selection with tier bonus hints, promo code redemption, and payment method flow.
 ## Requirements
-
 ### Requirement: Recharge page displays user balance
 充值页面 SHALL 在顶部展示用户当前账户余额和累计充值金额，样式参考 `prototype/recharge.html` 的渐变余额卡片。
 
@@ -69,3 +70,25 @@
 #### Scenario: Visual consistency check
 - **WHEN** 充值页面渲染完成
 - **THEN** 页面布局、配色、间距与原型图一致，导航栏有返回箭头和标题"钱包充值"
+
+### Requirement: 充值页金额预选与档位赠送提示
+br-app 充值页 SHALL 支持通过 URL `amount` 参数预选充值金额（合法范围为 1–9999 的整数）。选定金额 ≥200 时 SHALL 展示「充值200及以上送10元，共计到账210元」；选定金额 ≥500 时 SHALL 展示「充值500及以上送30元，共计到账530元」；其余金额 SHALL NOT 展示赠送提示。
+
+#### Scenario: 从轮播进入预选 200 元
+- **GIVEN** 用户点击首页「充值200送10元」轮播的「了解详情」
+- **WHEN** 充值页加载完成
+- **THEN** 200 元金额处于选中状态
+- **AND** 展示「充值200及以上送10元，共计到账210元」提示
+
+#### Scenario: 选择 200 元展示赠送提示
+- **WHEN** 用户在充值页选择 200 元
+- **THEN** 页面展示「充值200及以上送10元，共计到账210元」提示
+
+#### Scenario: 选择 500 元展示赠送提示
+- **WHEN** 用户在充值页选择 500 元
+- **THEN** 页面展示「充值500及以上送30元，共计到账530元」提示
+
+#### Scenario: 选择低于 200 元不展示提示
+- **WHEN** 用户选择 100 元或自定义金额低于 200 元
+- **THEN** 页面不展示档位赠送提示
+

@@ -793,3 +793,23 @@ async def test_forbidden_without_permission(client: AsyncClient, db_session):
         assert resp.status_code == 403
     finally:
         app.dependency_overrides[get_current_admin] = lambda: None
+
+
+@pytest.mark.asyncio
+async def test_list_users_includes_membership_level(
+    client: AsyncClient, monkeypatch, seed_users, db_session
+):
+    monkeypatch.setattr("app.core.config.settings.ADMIN_TOKEN", "test-admin-token")
+    seed_users[0].membership_level = "vip"
+    await db_session.flush()
+
+    resp = await client.get(
+        "/api/v1/admin/users",
+        headers=legacy_headers(),
+        params={"keyword": seed_users[0].nickname},
+    )
+
+    assert resp.status_code == 200
+    items = resp.json()["items"]
+    assert len(items) == 1
+    assert items[0]["membership_level"] == "vip"

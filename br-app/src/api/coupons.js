@@ -1,4 +1,4 @@
-import { get } from '@/utils/request'
+import { get, post } from '@/utils/request'
 
 /**
  * 获取我的卡券列表
@@ -14,4 +14,11 @@ export function getCoupons(status) {
  */
 export function getAvailableCouponsForBooking(params) {
   return get('/api/v1/coupons/available-for-booking', params)
+}
+
+/**
+ * 领取新用户首单立减券
+ */
+export function claimNewUserCoupon() {
+  return post('/api/v1/coupons/claim-new-user')
 }

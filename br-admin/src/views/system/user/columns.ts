@@ -36,6 +36,29 @@ export const columns = [
     },
   },
   {
+    title: 'VIP',
+    key: 'membership_level',
+    width: 80,
+    render(row) {
+      if (!['vip', 'svip'].includes(row.membership_level)) {
+        return '否';
+      }
+      return h(
+        NTag,
+        {
+          size: 'small',
+          bordered: true,
+          color: {
+            color: '#FFF3C4',
+            textColor: '#7A4A00',
+            borderColor: '#F5CE5B',
+          },
+        },
+        { default: () => 'VIP' }
+      );
+    },
+  },
+  {
     title: '用户来源',
     key: 'user_source',
     width: 100,

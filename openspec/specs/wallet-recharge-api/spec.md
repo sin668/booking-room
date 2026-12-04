@@ -1,8 +1,6 @@
 ## Purpose
 Define wallet recharge, balance, promo-code, transaction model, and authenticated wallet transaction query API behavior.
-
 ## Requirements
-
 ### Requirement: Create recharge order API
 系统 SHALL 提供 `POST /api/wallet/recharge` 端点，接收金额、支付方式、优惠码（可选），创建充值订单并返回订单信息。
 
@@ -167,4 +165,30 @@ Define wallet recharge, balance, promo-code, transaction model, and authenticate
 - **GIVEN** 当前用户存在多条不同创建时间的钱包流水
 - **WHEN** 用户请求第一页流水
 - **THEN** 最新创建的流水排在更早创建的流水之前
+
+### Requirement: 充值档位自动赠送
+系统 SHALL 在创建充值订单时按金额档位计算赠送金额：充值金额 ≥500 时赠送 30 元；≥200 且 <500 时赠送 10 元；其余金额赠送 0 元。赠送金额 MUST 记录在订单 `bonus_amount`，支付成功后与本金一并计入钱包余额。若同时使用优惠码，订单赠送金额 SHALL 取档位赠送与优惠码赠送的较大值，不重复叠加。
+
+#### Scenario: 200 元档位赠送
+- **GIVEN** 用户创建 200 元充值订单且未使用优惠码
+- **WHEN** 订单创建成功
+- **THEN** 订单 `bonus_amount` 为 10 元
+- **AND** 支付成功后钱包实际增加 210 元
+
+#### Scenario: 500 元档位赠送
+- **GIVEN** 用户创建 500 元充值订单且未使用优惠码
+- **WHEN** 订单创建成功
+- **THEN** 订单 `bonus_amount` 为 30 元
+- **AND** 支付成功后钱包实际增加 530 元
+
+#### Scenario: 低于 200 元不赠送
+- **GIVEN** 用户创建 100 元充值订单且未使用优惠码
+- **WHEN** 订单创建成功
+- **THEN** 订单 `bonus_amount` 为 0 元
+- **AND** 支付成功后钱包实际增加 100 元
+
+#### Scenario: 优惠码与档位取较大值
+- **GIVEN** 用户创建 200 元充值订单并携带赠送 5 元的有效优惠码
+- **WHEN** 订单创建成功
+- **THEN** 订单 `bonus_amount` 为 10 元（档位赠送与优惠码赠送取较大值）
 

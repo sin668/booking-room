@@ -1,18 +1,24 @@
 {
   "version": 1,
   "argv": [
-    "sh",
+    "/bin/sh",
     "-c",
-    "cd br-server && .venv/bin/python -m pytest tests/test_study_room_service.py tests/test_training_routes.py tests/test_training_service.py tests/test_schemas_import.py tests/test_api_homepage.py -q && cd ../br-app && pnpm build:h5"
+    "export PYTHONDONTWRITEBYTECODE=1 && cd br-server && .venv/bin/python -m pytest tests/test_coupon_service.py::TestClaimNewUserCoupon tests/test_wallet_service.py::test_create_recharge_order_applies_200_tier_bonus tests/test_wallet_service.py::test_create_recharge_order_applies_500_tier_bonus tests/test_wallet_service.py::test_create_recharge_order_no_tier_bonus_below_200 tests/test_wallet_service.py::test_create_recharge_order_takes_larger_of_tier_and_promo tests/test_admin_user_management.py::test_list_users_includes_membership_level tests/test_api_coupon.py -q -p no:cacheprovider && cd .. && comet classic openspec -- validate profile-vip-home-promotions --strict --json"
   ],
   "cwd": ".",
   "files": [
-    "br-app/src",
-    "br-app/scripts",
-    "br-app/package.json",
     "br-server/app",
     "br-server/tests",
-    "br-server/pyproject.toml"
+    "br-server/alembic",
+    "br-app/src/api",
+    "br-app/src/pages",
+    "br-app/src/pages-sub",
+    "br-admin/src/api",
+    "br-admin/src/views",
+    "openspec/changes/profile-vip-home-promotions/specs",
+    "openspec/changes/profile-vip-home-promotions/proposal.md",
+    "openspec/changes/profile-vip-home-promotions/design.md",
+    "openspec/changes/profile-vip-home-promotions/tasks.md"
   ],
   "git": "none",
   "taskCheckboxes": "ignore"

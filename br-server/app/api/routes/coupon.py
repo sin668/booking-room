@@ -23,6 +23,21 @@ async def list_coupons(
     return await coupon_service.list_user_coupons(db, user_id, status=status_filter)
 
 
+@router.post(
+    "/claim-new-user",
+    response_model=CouponResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def claim_new_user_coupon(
+    db: AsyncSession = Depends(get_db),
+    user_id=Depends(get_current_user_id),
+) -> CouponResponse:
+    try:
+        return await coupon_service.claim_new_user_coupon(db, user_id)
+    except coupon_service.CouponError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+
+
 @router.get("/available-for-booking", response_model=AvailableCouponsForBookingListResponse)
 async def list_available_coupons_for_booking(
     seat_id: int | None = Query(None, ge=1),

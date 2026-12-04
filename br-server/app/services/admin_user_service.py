@@ -80,6 +80,7 @@ class AdminUserService:
                 nickname=user.nickname,
                 user_source=user.user_source,
                 user_type=user.user_type,
+                membership_level=user.membership_level,
                 username=user.username,
                 email=user.email,
                 status=user.status,

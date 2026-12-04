@@ -22,7 +22,7 @@
         <view class="profile-main">
           <view class="profile-name-row">
             <text class="profile-name">{{ displayNickname }}</text>
-            <view class="vip-badge">
+            <view v-if="userStore.isVip" class="vip-badge">
               <text class="vip-text">VIP</text>
             </view>
           </view>

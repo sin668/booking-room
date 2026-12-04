@@ -12,17 +12,19 @@
             <image v-if="userStore.avatar" class="avatar-image" :src="userStore.avatar" mode="aspectFill" />
             <text v-else class="avatar-text">{{ avatarText }}</text>
           </view>
-          <view v-if="userStore.isVip" class="avatar-vip-badge">
-            <view class="avatar-vip-shine" />
-            <text class="avatar-vip-text">VIP</text>
+          <view v-if="userStore.isVip" class="avatar-crown" aria-hidden="true">
+            <view class="crown-glow" />
+            <view class="crown-peak left" />
+            <view class="crown-peak center" />
+            <view class="crown-peak right" />
+            <view class="crown-band">
+              <view class="crown-jewel" />
+            </view>
           </view>
         </view>
         <view class="user-info">
           <view class="name-row">
             <text class="nickname">{{ userStore.nickname || '学习达人' }}</text>
-            <view v-if="userStore.isVip" class="vip-badge">
-              <text class="vip-badge-text">VIP会员</text>
-            </view>
           </view>
           <text class="phone">已累计学习 {{ studyHoursText }}</text>
           <text v-if="userStore.signature" class="signature">{{ signatureDisplay }}</text>
@@ -509,43 +511,91 @@ export default {
   box-shadow: 0 0 0 3rpx rgba(245, 206, 91, 0.28), 0 10rpx 22rpx rgba(90, 56, 0, 0.26);
 }
 
-.avatar-vip-badge {
+.avatar-crown {
   position: absolute;
-  top: -18rpx;
-  right: -24rpx;
+  top: -34rpx;
+  left: 50%;
   z-index: 2;
-  height: 34rpx;
-  padding: 0 14rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6rpx 6rpx 6rpx 999rpx;
-  background: linear-gradient(135deg, #fff3c4 0%, #f5ce5b 42%, #c8941f 100%);
-  border: 2rpx solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 6rpx 14rpx rgba(90, 56, 0, 0.3), inset 0 1rpx 0 rgba(255, 255, 255, 0.85);
-  transform: rotate(8deg);
-  transform-origin: right bottom;
+  width: 72rpx;
+  height: 50rpx;
+  transform: translateX(-50%) rotate(-6deg);
+  transform-origin: 50% 100%;
   pointer-events: none;
-  overflow: hidden;
 }
 
-.avatar-vip-shine {
+.crown-glow {
   position: absolute;
-  top: 0;
-  left: -30%;
-  width: 40%;
-  height: 100%;
-  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.7) 50%, transparent 100%);
-  transform: skewX(-18deg);
+  left: 50%;
+  bottom: -12rpx;
+  width: 100rpx;
+  height: 34rpx;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 220, 128, 0.55) 0%, rgba(255, 220, 128, 0) 70%);
 }
 
-.avatar-vip-text {
-  font-size: 18rpx;
-  line-height: 1;
-  font-weight: 800;
-  letter-spacing: 1.5rpx;
-  color: #5c3a00;
-  text-shadow: 0 1rpx 0 rgba(255, 255, 255, 0.55);
+.crown-peak {
+  position: absolute;
+  bottom: 11rpx;
+  width: 16rpx;
+  height: 30rpx;
+  border-radius: 999rpx 999rpx 4rpx 4rpx;
+  background: linear-gradient(180deg, #fff6d6 0%, #ffd76a 38%, #e0a51c 100%);
+  box-shadow: inset 0 2rpx 1rpx rgba(255, 255, 255, 0.9), 0 2rpx 4rpx rgba(122, 74, 0, 0.26);
+}
+
+.crown-peak::after {
+  content: '';
+  position: absolute;
+  top: -3rpx;
+  left: 50%;
+  width: 8rpx;
+  height: 8rpx;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 1rpx;
+  background: linear-gradient(135deg, #fff6d6 0%, #ffd76a 55%, #d99a14 100%);
+  box-shadow: inset 0 1rpx 1rpx rgba(255, 255, 255, 0.8), 0 1rpx 2rpx rgba(122, 74, 0, 0.28);
+}
+
+.crown-peak.left {
+  left: 4rpx;
+  transform: rotate(-12deg);
+}
+
+.crown-peak.center {
+  left: 50%;
+  bottom: 10rpx;
+  width: 20rpx;
+  height: 40rpx;
+  transform: translateX(-50%);
+}
+
+.crown-peak.right {
+  right: 4rpx;
+  transform: rotate(12deg);
+}
+
+.crown-band {
+  position: absolute;
+  left: 2rpx;
+  right: 2rpx;
+  bottom: 0;
+  height: 15rpx;
+  border-radius: 6rpx 6rpx 10rpx 10rpx;
+  background: linear-gradient(180deg, #ffe89a 0%, #f7c948 45%, #c98d16 100%);
+  box-shadow: inset 0 2rpx 1rpx rgba(255, 255, 255, 0.85), inset 0 -3rpx 4rpx rgba(146, 88, 6, 0.32), 0 4rpx 8rpx rgba(122, 74, 0, 0.28);
+}
+
+.crown-jewel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 9rpx;
+  height: 9rpx;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 2rpx;
+  background: linear-gradient(135deg, #fffdf2 0%, #fff0b8 50%, #e0a51c 100%);
+  box-shadow: 0 0 6rpx rgba(255, 240, 190, 0.95), 0 1rpx 2rpx rgba(122, 74, 0, 0.3);
 }
 
 .avatar-text {
@@ -571,18 +621,6 @@ export default {
   display: flex;
   align-items: center;
   gap: 14rpx;
-}
-
-.vip-badge {
-  border-radius: 999rpx;
-  padding: 4rpx 16rpx;
-  background: #ffd666;
-}
-
-.vip-badge-text {
-  font-size: 20rpx;
-  font-weight: 600;
-  color: #7a4a00;
 }
 
 .nickname {

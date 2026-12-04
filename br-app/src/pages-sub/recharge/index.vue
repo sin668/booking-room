@@ -32,7 +32,6 @@
             <text class="amount-text">{{ isCustomAmount ? `¥${selectedAmount}` : '自定义' }}</text>
           </view>
         </view>
-        <text v-if="tierBonusText" class="tier-bonus">{{ tierBonusText }}</text>
       </view>
 
       <view class="payment-card">
@@ -82,6 +81,12 @@
         <text v-if="promoInfo" class="promo-info">{{ promoText }}</text>
       </view>
 
+      <view class="tier-bonus">
+        <text class="tier-bonus-line">充值100元及以上，成为VIP会员</text>
+        <text class="tier-bonus-line">充值200及以上送10元，共计到账210元</text>
+        <text class="tier-bonus-line">充值500及以上送30元，共计到账530元</text>
+      </view>
+
       <view class="bottom-safe" />
     </scroll-view>
 
@@ -129,13 +134,6 @@ export default {
   computed: {
     isCustomAmount() {
       return !this.amounts.includes(Number(this.selectedAmount))
-    },
-
-    tierBonusText() {
-      const amount = Number(this.selectedAmount)
-      if (amount >= 500) return '充值500及以上送30元，共计到账530元'
-      if (amount >= 200) return '充值200及以上送10元，共计到账210元'
-      return ''
     },
 
     rechargeButtonText() {
@@ -498,14 +496,17 @@ export default {
 }
 
 .tier-bonus {
-  display: block;
-  margin-top: 20rpx;
+  margin: 32rpx 32rpx 0;
   padding: 16rpx 20rpx;
   border-radius: 16rpx;
   background: rgba(255, 165, 0, 0.1);
   color: #b26a00;
-  font-size: 24rpx;
+  font-size: 22rpx;
   line-height: 34rpx;
+}
+
+.tier-bonus-line {
+  display: block;
 }
 
 .payment-card,

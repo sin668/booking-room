@@ -12,13 +12,13 @@
             <image v-if="userStore.avatar" class="avatar-image" :src="userStore.avatar" mode="aspectFill" />
             <text v-else class="avatar-text">{{ avatarText }}</text>
           </view>
-          <view v-if="userStore.isVip" class="avatar-vip-chip" aria-hidden="true">
-            <image
-              class="avatar-vip-image"
-              src="https://img.yichengpai.cn/images/logo/vip.png"
-              mode="aspectFit"
-            />
-          </view>
+          <image
+            v-if="userStore.isVip"
+            class="avatar-vip-crown"
+            src="https://img.yichengpai.cn/images/logo/vip.png"
+            mode="scaleToFill"
+            aria-hidden="true"
+          />
         </view>
         <view class="user-info">
           <view class="name-row">
@@ -509,25 +509,17 @@ export default {
   box-shadow: 0 0 0 3rpx rgba(245, 206, 91, 0.28), 0 10rpx 22rpx rgba(90, 56, 0, 0.26);
 }
 
-.avatar-vip-chip {
+.avatar-vip-crown {
   position: absolute;
-  top: -21rpx;
-  right: -21rpx;
+  top: -71rpx;
+  right: -49rpx;
   z-index: 2;
-  width: 80rpx;
-  height: 80rpx;
-  border-radius: 50%;
-  background: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 6rpx 16rpx rgba(45, 24, 78, 0.3), 0 0 0 3rpx rgba(245, 206, 91, 0.9);
+  width: 144rpx;
+  height: 99rpx;
+  transform: rotate(12deg);
+  transform-origin: 52.6% 91.6%;
   pointer-events: none;
-}
-
-.avatar-vip-image {
-  width: 68rpx;
-  height: 47rpx;
+  filter: drop-shadow(0 1px 2px rgba(122, 74, 0, 0.4));
 }
 
 .avatar-text {

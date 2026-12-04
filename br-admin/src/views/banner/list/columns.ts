@@ -1,4 +1,4 @@
-import { h } from 'vue';
+import { h, reactive } from 'vue';
 import { NTag, NImage } from 'naive-ui';
 import type { BasicColumn } from '@/components/Table';
 import type { BannerItem, BannerLinkType } from '@/api/banner';
@@ -10,6 +10,15 @@ export const bannerLinkTypeLabels: Record<BannerLinkType, string> = {
   url: '外部链接',
   claim_coupon: '领取卡券',
 };
+
+const couponNames = reactive<Record<number, string>>({});
+
+export function setBannerCouponNames(items: Array<{ id: number; name: string }>) {
+  Object.keys(couponNames).forEach((key) => delete couponNames[Number(key)]);
+  items.forEach((item) => {
+    couponNames[item.id] = item.name;
+  });
+}
 
 export function formatBannerLinkType(linkType: BannerLinkType | string) {
   return bannerLinkTypeLabels[linkType as BannerLinkType] || linkType;
@@ -46,7 +55,18 @@ export function buildBannerTableColumns(): BasicColumn<BannerItem>[] {
         );
       },
     },
-    createTextColumn<BannerItem>('跳转值', 'link_value', 200),
+    {
+      title: '跳转值',
+      key: 'link_value',
+      width: 200,
+      render(record) {
+        if (record.link_type === 'claim_coupon') {
+          const couponId = Number(record.link_value);
+          return couponNames[couponId] || record.link_value || '-';
+        }
+        return record.link_value;
+      },
+    },
     { title: '排序', key: 'sort_order', width: 80 },
     {
       title: '状态',

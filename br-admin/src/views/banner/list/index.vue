@@ -29,7 +29,7 @@
 </template>
 
 <script setup lang="ts">
-  import { h, reactive, ref } from 'vue';
+  import { h, onMounted, reactive, ref } from 'vue';
   import { PlusOutlined } from '@vicons/antd';
   import { BasicForm, useForm } from '@/components/Form';
   import { BasicTable, TableAction } from '@/components/Table';
@@ -39,14 +39,24 @@
     toggleBannerStatus,
     type BannerItem,
   } from '@/api/banner';
+  import { getCouponList } from '@/api/coupon';
   import { toBasicTableResult } from '@/api/contracts/admin';
-  import { buildBannerTableColumns } from './columns';
+  import { buildBannerTableColumns, setBannerCouponNames } from './columns';
   import BannerEditModal from './BannerEditModal.vue';
 
   const actionRef = ref();
   const showModal = ref(false);
   const editData = ref<BannerItem | null>(null);
   const columns = buildBannerTableColumns();
+
+  onMounted(async () => {
+    try {
+      const result = await getCouponList({ page: 1, page_size: 100 });
+      setBannerCouponNames(result.items || []);
+    } catch {
+      // 无卡券查看权限时回退显示卡券 ID
+    }
+  });
 
   const [register, { getFieldsValue }] = useForm({
     gridProps: { cols: '1 s:1 m:2 l:3 xl:4 2xl:4' },

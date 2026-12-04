@@ -125,7 +125,7 @@
 import { getBanners } from '@/api/banners'
 import { getActivities } from '@/api/activities'
 import { getNotificationUnreadSummary } from '@/api/notifications'
-import { claimNewUserCoupon } from '@/api/coupons'
+import { claimCoupon } from '@/api/coupons'
 import { StoreName, TUIStore } from '@tencentcloud/chat-uikit-engine-lite'
 import { ensureIM } from '@/utils/im'
 import { useCityStore } from '@/store/modules/city'
@@ -275,8 +275,8 @@ export default {
 
     onTapBanner(banner) {
       if (!banner.link_type || banner.link_type === 'none') return
-      if (banner.link_type === 'claim_new_user_coupon') {
-        this.onClaimNewUserCoupon()
+      if (banner.link_type === 'claim_coupon') {
+        this.onClaimCoupon(banner)
         return
       }
       if (banner.link_type === 'page' && banner.link_value) {
@@ -284,10 +284,12 @@ export default {
       }
     },
 
-    async onClaimNewUserCoupon() {
+    async onClaimCoupon(banner) {
+      const couponId = Number(banner.link_value)
+      if (!Number.isFinite(couponId) || couponId <= 0) return
       if (!ensureLogin()) return
       try {
-        await claimNewUserCoupon()
+        await claimCoupon(couponId)
         uni.showToast({ title: '领取成功，已放入卡券包', icon: 'none' })
       } catch (error) {
         uni.showToast({ title: error?.detail || '领取失败，请稍后重试', icon: 'none' })

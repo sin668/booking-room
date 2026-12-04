@@ -17,8 +17,9 @@ export function getAvailableCouponsForBooking(params) {
 }
 
 /**
- * 领取新用户首单立减券
+ * 领取指定卡券
+ * @param {number} couponId - 卡券 ID
  */
-export function claimNewUserCoupon() {
-  return post('/api/v1/coupons/claim-new-user')
+export function claimCoupon(couponId) {
+  return post(`/api/v1/coupons/${couponId}/claim`)
 }

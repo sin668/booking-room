@@ -7,9 +7,8 @@ import { createDateTimeColumn, createTextColumn } from '@/views/business/shared/
 export const bannerLinkTypeLabels: Record<BannerLinkType, string> = {
   none: '无跳转',
   page: '页面路径',
-  room: '自习室',
   url: '外部链接',
-  claim_new_user_coupon: '领取新人券',
+  claim_coupon: '领取卡券',
 };
 
 export function formatBannerLinkType(linkType: BannerLinkType | string) {

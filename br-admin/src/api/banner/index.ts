@@ -1,7 +1,7 @@
 import { Alova } from '@/utils/http/alova/index';
 import { ADMIN_NATIVE_META } from '@/api/contracts/admin';
 
-export type BannerLinkType = 'none' | 'page' | 'room' | 'url' | 'claim_new_user_coupon';
+export type BannerLinkType = 'none' | 'page' | 'url' | 'claim_coupon';
 
 export interface BannerItem {
   id: number;

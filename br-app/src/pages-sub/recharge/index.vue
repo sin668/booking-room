@@ -82,9 +82,9 @@
       </view>
 
       <view class="tier-bonus">
-        <text class="tier-bonus-line">充值100元及以上，成为VIP会员</text>
-        <text class="tier-bonus-line">充值200及以上送10元，共计到账210元</text>
-        <text class="tier-bonus-line">充值500及以上送30元，共计到账530元</text>
+        <text :class="['tier-bonus-line', { active: activeTier === 1 }]">充值100元及以上，成为VIP会员</text>
+        <text :class="['tier-bonus-line', { active: activeTier === 2 }]">充值200及以上送10元，共计到账210元</text>
+        <text :class="['tier-bonus-line', { active: activeTier === 3 }]">充值500及以上送30元，共计到账530元</text>
       </view>
 
       <view class="bottom-safe" />
@@ -134,6 +134,14 @@ export default {
   computed: {
     isCustomAmount() {
       return !this.amounts.includes(Number(this.selectedAmount))
+    },
+
+    activeTier() {
+      const amount = Number(this.selectedAmount)
+      if (amount >= 500) return 3
+      if (amount >= 200) return 2
+      if (amount >= 100) return 1
+      return 0
     },
 
     rechargeButtonText() {
@@ -507,6 +515,16 @@ export default {
 
 .tier-bonus-line {
   display: block;
+  margin: 0 -10rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 10rpx;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.tier-bonus-line.active {
+  color: #8a4a00;
+  background: rgba(255, 165, 0, 0.22);
+  font-weight: 700;
 }
 
 .payment-card,

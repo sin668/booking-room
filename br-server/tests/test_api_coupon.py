@@ -193,3 +193,40 @@ class TestAvailableCouponsAPI:
             },
         )
         assert resp.status_code == 404
+
+
+class TestClaimCouponAPI:
+    @pytest.mark.asyncio
+    async def test_claim_coupon_by_id(
+        self, auth_client: AsyncClient, seed_coupon_data, db_session: AsyncSession
+    ):
+        coupon = Coupon(
+            name="轮播图活动券",
+            description="轮播图领取",
+            type="amount_off",
+            discount_amount=Decimal("5.00"),
+            discount_percent=None,
+            min_order_amount=Decimal("0.00"),
+            scope="all",
+            seat_zone=None,
+            valid_from=NOW - timedelta(days=1),
+            expires_at=NOW + timedelta(days=1),
+            is_active=True,
+        )
+        db_session.add(coupon)
+        await db_session.flush()
+
+        resp = await auth_client.post(f"/api/v1/coupons/{coupon.id}/claim")
+        assert resp.status_code == 201
+        body = resp.json()
+        assert body["coupon_id"] == coupon.id
+        assert body["source_type"] == "banner"
+
+        again = await auth_client.post(f"/api/v1/coupons/{coupon.id}/claim")
+        assert again.status_code == 409
+        assert again.json()["detail"] == "您已领取过该优惠券"
+
+    @pytest.mark.asyncio
+    async def test_claim_coupon_requires_auth(self, client: AsyncClient):
+        resp = await client.post("/api/v1/coupons/1/claim")
+        assert resp.status_code == 401

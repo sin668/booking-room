@@ -191,34 +191,37 @@ async def list_user_coupons(
     return items
 
 
-async def claim_new_user_coupon(
-    db: AsyncSession, user_id: str | uuid.UUID
-) -> CouponResponse:
+async def _lock_user_for_claim(db: AsyncSession, user_id: str | uuid.UUID) -> User:
     normalized_user_id = uuid.UUID(str(user_id))
     user_result = await db.execute(
         select(User).where(User.id == normalized_user_id).with_for_update()
     )
-    if user_result.scalar_one_or_none() is None:
+    user = user_result.scalar_one_or_none()
+    if user is None:
         raise CouponNotFoundError("用户不存在")
+    return user
 
-    coupon = await db.scalar(
-        select(Coupon).where(Coupon.name == NEW_USER_COUPON_NAME)
-    )
+
+async def _issue_coupon(
+    db: AsyncSession, user: User, coupon: Coupon | None, source_type: str
+) -> CouponResponse:
+    now = _now()
     if coupon is None or not coupon.is_active:
         raise CouponUnavailableError("活动暂未开放")
-
-    now = _now()
     if _ensure_aware(coupon.valid_from) > now:
         raise CouponUnavailableError("活动暂未开放")
     if _ensure_aware(coupon.expires_at) < now:
         raise CouponUnavailableError("活动已结束")
 
-    if await _has_booking_history(db, str(normalized_user_id)):
-        raise CouponNotEligibleError("仅限新用户领取")
+    has_history = await _has_booking_history(db, str(user.id))
+    if not _check_scope(user, coupon, has_prior_bookings=has_history):
+        raise CouponNotEligibleError(
+            "仅限新用户领取" if coupon.scope == "first_booking" else "仅限VIP会员领取"
+        )
 
     existing = await db.scalar(
         select(UserCoupon).where(
-            UserCoupon.user_id == str(normalized_user_id),
+            UserCoupon.user_id == str(user.id),
             UserCoupon.coupon_id == coupon.id,
         )
     )
@@ -226,14 +229,32 @@ async def claim_new_user_coupon(
         raise CouponAlreadyClaimedError("您已领取过该优惠券")
 
     user_coupon = UserCoupon(
-        user_id=str(normalized_user_id),
+        user_id=str(user.id),
         coupon_id=coupon.id,
         status="available",
-        source_type="new_user_banner",
+        source_type=source_type,
     )
     db.add(user_coupon)
     await db.flush()
     return _to_response(user_coupon, coupon, now=now)
+
+
+async def claim_coupon(
+    db: AsyncSession, user_id: str | uuid.UUID, coupon_id: int
+) -> CouponResponse:
+    user = await _lock_user_for_claim(db, user_id)
+    coupon = await db.get(Coupon, coupon_id)
+    return await _issue_coupon(db, user, coupon, "banner")
+
+
+async def claim_new_user_coupon(
+    db: AsyncSession, user_id: str | uuid.UUID
+) -> CouponResponse:
+    user = await _lock_user_for_claim(db, user_id)
+    coupon = await db.scalar(
+        select(Coupon).where(Coupon.name == NEW_USER_COUPON_NAME)
+    )
+    return await _issue_coupon(db, user, coupon, "new_user_banner")
 
 
 async def _has_booking_history(db: AsyncSession, user_id: str) -> bool:

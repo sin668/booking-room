@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-BannerLinkType = Literal["none", "page", "room", "url", "claim_new_user_coupon"]
+BannerLinkType = Literal["none", "page", "url", "claim_coupon"]
 
 
 class BannerResponse(BaseModel):

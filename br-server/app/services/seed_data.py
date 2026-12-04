@@ -38,8 +38,8 @@ SEED_BANNERS = [
         title="新用户首单立减10元",
         subtitle="新用户专享，先到先得",
         cta_text="立即领取",
-        link_type="claim_new_user_coupon",
-        link_value="",
+        link_type="claim_coupon",
+        link_value=None,
         sort_order=1,
         is_active=True,
     ),
@@ -691,6 +691,22 @@ async def seed_all() -> None:
             print(f"  + Course: {cd['name']}")
 
         await seed_coupons(session)
+
+        # 领取卡券轮播图绑定「新用户首单立减10」模板（仅在未绑定卡券时补全）
+        new_user_coupon = await session.scalar(
+            select(Coupon).where(Coupon.name == "新用户首单立减10")
+        )
+        claim_banner = await session.scalar(
+            select(Banner).where(Banner.title == "新用户首单立减10元")
+        )
+        if (
+            new_user_coupon is not None
+            and claim_banner is not None
+            and claim_banner.link_type == "claim_coupon"
+            and not claim_banner.link_value
+        ):
+            claim_banner.link_value = str(new_user_coupon.id)
+
         await seed_notifications(session)
         await seed_edu_listings(session)
 

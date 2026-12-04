@@ -98,10 +98,24 @@ class TestAdminBannerCrud:
     @pytest.mark.asyncio
     async def test_create_invalid_link_type(self, client: AsyncClient):
         as_admin(super_admin_ctx())
+        for legacy_type in ("invalid", "room", "claim_new_user_coupon"):
+            resp = await client.post(
+                "/api/v1/admin/banners",
+                json={**BANNER_PAYLOAD, "link_type": legacy_type},
+            )
+            assert resp.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_create_claim_coupon_banner(self, client: AsyncClient):
+        as_admin(super_admin_ctx())
         resp = await client.post(
-            "/api/v1/admin/banners", json={**BANNER_PAYLOAD, "link_type": "invalid"}
+            "/api/v1/admin/banners",
+            json={**BANNER_PAYLOAD, "link_type": "claim_coupon", "link_value": "12"},
         )
-        assert resp.status_code == 422
+        assert resp.status_code == 201
+        body = resp.json()
+        assert body["link_type"] == "claim_coupon"
+        assert body["link_value"] == "12"
 
     @pytest.mark.asyncio
     async def test_not_found(self, client: AsyncClient):

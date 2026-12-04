@@ -14,11 +14,15 @@
           </view>
           <view v-if="userStore.isVip" class="avatar-crown" aria-hidden="true">
             <view class="crown-glow" />
-            <view class="crown-peak left" />
-            <view class="crown-peak center" />
-            <view class="crown-peak right" />
+            <view class="crown-peak p1" />
+            <view class="crown-peak p2" />
+            <view class="crown-peak p3" />
+            <view class="crown-peak p4" />
+            <view class="crown-peak p5" />
             <view class="crown-band">
-              <view class="crown-jewel" />
+              <view class="crown-stud" />
+              <text class="crown-vip-text">VIP</text>
+              <view class="crown-stud" />
             </view>
           </view>
         </view>
@@ -513,66 +517,83 @@ export default {
 
 .avatar-crown {
   position: absolute;
-  top: -34rpx;
-  left: 50%;
+  top: -30rpx;
+  right: -12rpx;
   z-index: 2;
-  width: 72rpx;
-  height: 50rpx;
-  transform: translateX(-50%) rotate(-6deg);
-  transform-origin: 50% 100%;
+  width: 96rpx;
+  height: 64rpx;
+  transform: rotate(10deg);
+  transform-origin: 55% 95%;
   pointer-events: none;
 }
 
 .crown-glow {
   position: absolute;
   left: 50%;
-  bottom: -12rpx;
-  width: 100rpx;
-  height: 34rpx;
+  bottom: -10rpx;
+  width: 112rpx;
+  height: 32rpx;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(255, 220, 128, 0.55) 0%, rgba(255, 220, 128, 0) 70%);
+  background: radial-gradient(ellipse at center, rgba(255, 220, 128, 0.5) 0%, rgba(255, 220, 128, 0) 70%);
 }
 
 .crown-peak {
   position: absolute;
-  bottom: 11rpx;
-  width: 16rpx;
-  height: 30rpx;
+  bottom: 17rpx;
+  width: 12rpx;
+  height: 22rpx;
   border-radius: 999rpx 999rpx 4rpx 4rpx;
-  background: linear-gradient(180deg, #fff6d6 0%, #ffd76a 38%, #e0a51c 100%);
-  box-shadow: inset 0 2rpx 1rpx rgba(255, 255, 255, 0.9), 0 2rpx 4rpx rgba(122, 74, 0, 0.26);
+  background: linear-gradient(180deg, #fff6d6 0%, #ffe08a 30%, #f7c948 62%, #d99a14 100%);
+  box-shadow: inset 0 2rpx 1rpx rgba(255, 255, 255, 0.95), inset 1rpx 0 1rpx rgba(255, 255, 255, 0.4), 0 2rpx 4rpx rgba(122, 74, 0, 0.3);
 }
 
 .crown-peak::after {
   content: '';
   position: absolute;
-  top: -3rpx;
+  top: -5rpx;
   left: 50%;
-  width: 8rpx;
-  height: 8rpx;
-  transform: translateX(-50%) rotate(45deg);
-  border-radius: 1rpx;
-  background: linear-gradient(135deg, #fff6d6 0%, #ffd76a 55%, #d99a14 100%);
-  box-shadow: inset 0 1rpx 1rpx rgba(255, 255, 255, 0.8), 0 1rpx 2rpx rgba(122, 74, 0, 0.28);
+  width: 11rpx;
+  height: 11rpx;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 26%, #fffdf0 0%, #ffe9a6 40%, #eab63a 78%, #c98d16 100%);
+  box-shadow: inset -1rpx -1rpx 1rpx rgba(146, 88, 6, 0.35), 0 1rpx 2rpx rgba(122, 74, 0, 0.3);
 }
 
-.crown-peak.left {
-  left: 4rpx;
-  transform: rotate(-12deg);
+.crown-peak.p1 {
+  left: 1rpx;
+  transform: rotate(-16deg);
 }
 
-.crown-peak.center {
+.crown-peak.p2 {
+  left: 22rpx;
+  height: 28rpx;
+  transform: rotate(-8deg);
+}
+
+.crown-peak.p3 {
   left: 50%;
-  bottom: 10rpx;
-  width: 20rpx;
-  height: 40rpx;
+  width: 14rpx;
+  height: 34rpx;
   transform: translateX(-50%);
 }
 
-.crown-peak.right {
-  right: 4rpx;
-  transform: rotate(12deg);
+.crown-peak.p3::after {
+  top: -6rpx;
+  width: 12rpx;
+  height: 12rpx;
+}
+
+.crown-peak.p4 {
+  right: 22rpx;
+  height: 28rpx;
+  transform: rotate(8deg);
+}
+
+.crown-peak.p5 {
+  right: 1rpx;
+  transform: rotate(16deg);
 }
 
 .crown-band {
@@ -580,22 +601,45 @@ export default {
   left: 2rpx;
   right: 2rpx;
   bottom: 0;
-  height: 15rpx;
-  border-radius: 6rpx 6rpx 10rpx 10rpx;
-  background: linear-gradient(180deg, #ffe89a 0%, #f7c948 45%, #c98d16 100%);
-  box-shadow: inset 0 2rpx 1rpx rgba(255, 255, 255, 0.85), inset 0 -3rpx 4rpx rgba(146, 88, 6, 0.32), 0 4rpx 8rpx rgba(122, 74, 0, 0.28);
+  height: 20rpx;
+  border-radius: 8rpx 8rpx 12rpx 12rpx;
+  background: linear-gradient(180deg, #fff3c4 0%, #ffe08a 22%, #f7c948 52%, #e0a51c 78%, #b97607 100%);
+  box-shadow: inset 0 2rpx 1rpx rgba(255, 255, 255, 0.9), inset 0 -1rpx 2rpx rgba(146, 88, 6, 0.45), inset 2rpx 0 2rpx rgba(255, 255, 255, 0.35), 0 4rpx 8rpx rgba(122, 74, 0, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  overflow: hidden;
 }
 
-.crown-jewel {
+.crown-band::before {
+  content: '';
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 9rpx;
-  height: 9rpx;
-  transform: translate(-50%, -50%) rotate(45deg);
-  border-radius: 2rpx;
-  background: linear-gradient(135deg, #fffdf2 0%, #fff0b8 50%, #e0a51c 100%);
-  box-shadow: 0 0 6rpx rgba(255, 240, 190, 0.95), 0 1rpx 2rpx rgba(122, 74, 0, 0.3);
+  top: 0;
+  left: 6%;
+  right: 6%;
+  height: 3rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.85) 50%, rgba(255, 255, 255, 0) 100%);
+}
+
+.crown-vip-text {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 12rpx;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 1.2rpx;
+  text-indent: 1.2rpx;
+  color: #7a4a00;
+  text-shadow: 0 1rpx 0 rgba(255, 244, 200, 0.75);
+}
+
+.crown-stud {
+  width: 6rpx;
+  height: 6rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6d6 0%, #f7c948 55%, #b97607 100%);
+  box-shadow: 0 1rpx 1rpx rgba(122, 74, 0, 0.4), inset 0 -1rpx 1rpx rgba(146, 88, 6, 0.4);
 }
 
 .avatar-text {

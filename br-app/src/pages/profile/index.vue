@@ -12,18 +12,12 @@
             <image v-if="userStore.avatar" class="avatar-image" :src="userStore.avatar" mode="aspectFill" />
             <text v-else class="avatar-text">{{ avatarText }}</text>
           </view>
-          <view v-if="userStore.isVip" class="avatar-crown" aria-hidden="true">
-            <view class="crown-glow" />
-            <view class="crown-peak p1" />
-            <view class="crown-peak p2" />
-            <view class="crown-peak p3" />
-            <view class="crown-peak p4" />
-            <view class="crown-peak p5" />
-            <view class="crown-band">
-              <view class="crown-stud" />
-              <text class="crown-vip-text">VIP</text>
-              <view class="crown-stud" />
-            </view>
+          <view v-if="userStore.isVip" class="avatar-vip-chip" aria-hidden="true">
+            <image
+              class="avatar-vip-image"
+              src="https://img.yichengpai.cn/images/logo/vip.png"
+              mode="aspectFit"
+            />
           </view>
         </view>
         <view class="user-info">
@@ -515,131 +509,25 @@ export default {
   box-shadow: 0 0 0 3rpx rgba(245, 206, 91, 0.28), 0 10rpx 22rpx rgba(90, 56, 0, 0.26);
 }
 
-.avatar-crown {
+.avatar-vip-chip {
   position: absolute;
-  top: -30rpx;
-  right: -12rpx;
+  top: -21rpx;
+  right: -21rpx;
   z-index: 2;
-  width: 96rpx;
-  height: 64rpx;
-  transform: rotate(10deg);
-  transform-origin: 55% 95%;
-  pointer-events: none;
-}
-
-.crown-glow {
-  position: absolute;
-  left: 50%;
-  bottom: -10rpx;
-  width: 112rpx;
-  height: 32rpx;
-  transform: translateX(-50%);
+  width: 80rpx;
+  height: 80rpx;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(255, 220, 128, 0.5) 0%, rgba(255, 220, 128, 0) 70%);
-}
-
-.crown-peak {
-  position: absolute;
-  bottom: 17rpx;
-  width: 12rpx;
-  height: 22rpx;
-  border-radius: 999rpx 999rpx 4rpx 4rpx;
-  background: linear-gradient(180deg, #fff6d6 0%, #ffe08a 30%, #f7c948 62%, #d99a14 100%);
-  box-shadow: inset 0 2rpx 1rpx rgba(255, 255, 255, 0.95), inset 1rpx 0 1rpx rgba(255, 255, 255, 0.4), 0 2rpx 4rpx rgba(122, 74, 0, 0.3);
-}
-
-.crown-peak::after {
-  content: '';
-  position: absolute;
-  top: -5rpx;
-  left: 50%;
-  width: 11rpx;
-  height: 11rpx;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(circle at 32% 26%, #fffdf0 0%, #ffe9a6 40%, #eab63a 78%, #c98d16 100%);
-  box-shadow: inset -1rpx -1rpx 1rpx rgba(146, 88, 6, 0.35), 0 1rpx 2rpx rgba(122, 74, 0, 0.3);
-}
-
-.crown-peak.p1 {
-  left: 1rpx;
-  transform: rotate(-16deg);
-}
-
-.crown-peak.p2 {
-  left: 22rpx;
-  height: 28rpx;
-  transform: rotate(-8deg);
-}
-
-.crown-peak.p3 {
-  left: 50%;
-  width: 14rpx;
-  height: 34rpx;
-  transform: translateX(-50%);
-}
-
-.crown-peak.p3::after {
-  top: -6rpx;
-  width: 12rpx;
-  height: 12rpx;
-}
-
-.crown-peak.p4 {
-  right: 22rpx;
-  height: 28rpx;
-  transform: rotate(8deg);
-}
-
-.crown-peak.p5 {
-  right: 1rpx;
-  transform: rotate(16deg);
-}
-
-.crown-band {
-  position: absolute;
-  left: 2rpx;
-  right: 2rpx;
-  bottom: 0;
-  height: 20rpx;
-  border-radius: 8rpx 8rpx 12rpx 12rpx;
-  background: linear-gradient(180deg, #fff3c4 0%, #ffe08a 22%, #f7c948 52%, #e0a51c 78%, #b97607 100%);
-  box-shadow: inset 0 2rpx 1rpx rgba(255, 255, 255, 0.9), inset 0 -1rpx 2rpx rgba(146, 88, 6, 0.45), inset 2rpx 0 2rpx rgba(255, 255, 255, 0.35), 0 4rpx 8rpx rgba(122, 74, 0, 0.32);
+  background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8rpx;
-  overflow: hidden;
+  box-shadow: 0 6rpx 16rpx rgba(45, 24, 78, 0.3), 0 0 0 3rpx rgba(245, 206, 91, 0.9);
+  pointer-events: none;
 }
 
-.crown-band::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 6%;
-  right: 6%;
-  height: 3rpx;
-  border-radius: 999rpx;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.85) 50%, rgba(255, 255, 255, 0) 100%);
-}
-
-.crown-vip-text {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 12rpx;
-  line-height: 1;
-  font-weight: 700;
-  letter-spacing: 1.2rpx;
-  text-indent: 1.2rpx;
-  color: #7a4a00;
-  text-shadow: 0 1rpx 0 rgba(255, 244, 200, 0.75);
-}
-
-.crown-stud {
-  width: 6rpx;
-  height: 6rpx;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff6d6 0%, #f7c948 55%, #b97607 100%);
-  box-shadow: 0 1rpx 1rpx rgba(122, 74, 0, 0.4), inset 0 -1rpx 1rpx rgba(146, 88, 6, 0.4);
+.avatar-vip-image {
+  width: 68rpx;
+  height: 47rpx;
 }
 
 .avatar-text {

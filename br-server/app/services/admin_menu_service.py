@@ -32,6 +32,7 @@ COMPONENT_WHITELIST = {
     "/activity/list/index",
     "/activity/list/edit",
     "/coupon/list/index",
+    "/banner/list/index",
     "/booking/list/index",
     "/wallet/transactions",
     "/training/courses/index",

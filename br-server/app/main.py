@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.routes.activity import router as activity_router
 from app.api.routes.admin_activity import router as admin_activity_router
 from app.api.routes.admin_auth import router as admin_auth_router
+from app.api.routes.admin_banner import router as admin_banner_router
 from app.api.routes.admin_booking import router as admin_booking_router
 from app.api.routes.admin_certification import router as admin_certification_router
 from app.api.routes.admin_course import router as admin_course_router
@@ -462,6 +463,7 @@ app.include_router(admin_role_router)
 app.include_router(admin_review_router)
 app.include_router(admin_setting_router)
 app.include_router(admin_activity_router)
+app.include_router(admin_banner_router)
 app.include_router(admin_booking_router)
 app.include_router(admin_certification_router)
 app.include_router(admin_coupon_router)

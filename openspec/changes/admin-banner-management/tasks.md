@@ -12,14 +12,14 @@
 
 ## 3. br-admin 前端
 
-- [ ] 3.1 新增 `br-admin/src/api/banner/index.ts`：类型定义与列表/新增/编辑/上下架/删除接口
-- [ ] 3.2 新增 `br-admin/src/views/banner/list/columns.ts`：表格列与跳转类型映射
-- [ ] 3.3 新增 `br-admin/src/views/banner/list/BannerEditModal.vue`：新建/编辑弹窗（图片上传、字段校验）
-- [ ] 3.4 新增 `br-admin/src/views/banner/list/index.vue`：搜索 + 列表 + 操作列
-- [ ] 3.5 `br-admin/src/router/icons.ts` 注册 `PictureOutlined` 图标
+- [x] 3.1 新增 `br-admin/src/api/banner/index.ts`：类型定义与列表/新增/编辑/上下架/删除接口
+- [x] 3.2 新增 `br-admin/src/views/banner/list/columns.ts`：表格列与跳转类型映射
+- [x] 3.3 新增 `br-admin/src/views/banner/list/BannerEditModal.vue`：新建/编辑弹窗（图片上传、字段校验）
+- [x] 3.4 新增 `br-admin/src/views/banner/list/index.vue`：搜索 + 列表 + 操作列
+- [x] 3.5 `br-admin/src/router/icons.ts` 注册 `PictureOutlined` 图标
 
 ## 4. 验证
 
-- [ ] 4.1 运行 br-server banner 相关 pytest 全部通过
-- [ ] 4.2 运行 br-admin 构建通过
-- [ ] 4.3 本地手动验证：列表查询、新增、编辑、下架/上架、删除
+- [x] 4.1 运行 br-server banner 相关 pytest 全部通过
+- [x] 4.2 运行 br-admin 构建通过
+- [x] 4.3 本地手动验证：列表查询、新增、编辑、下架/上架、删除

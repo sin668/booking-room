@@ -100,14 +100,16 @@ class TestRichTextSanitizer:
 
     def test_clean_rich_text_keeps_image_dimensions_and_color(self):
         html = (
-            '<p><span style="color: rgb(230, 0, 0);">完成连续打卡15天可领取满减券。</span></p>'
+            '<p><strong style="color: rgb(230, 0, 0);">完成连续打卡15天可领取满减券。</strong></p>'
+            '<p><span style="color: rgb(230, 0, 0);">纯颜色文字</span></p>'
             '<p><img src="https://example.com/a.png" width="300" height="150"'
             ' style="max-width: 100%; height: auto;"></p>'
         )
 
         cleaned = activity_service.sanitize_activity_content(html)
 
-        assert 'style="color: rgb(230, 0, 0);"' in cleaned
+        assert '<strong style="color: rgb(230, 0, 0);">完成连续打卡15天可领取满减券。</strong>' in cleaned
+        assert '<span style="color: rgb(230, 0, 0);">纯颜色文字</span>' in cleaned
         assert 'width="300"' in cleaned
         assert 'height="150"' in cleaned
         assert 'style="max-width: 100%; height: auto;"' in cleaned

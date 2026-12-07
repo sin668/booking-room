@@ -73,12 +73,29 @@ class _RichTextSanitizer(HTMLParser):
         "a",
         "img",
     }
+    # Quill 把颜色等内联格式写在承载文字的标签上（加粗文字为 strong、斜体为 em），
+    # 仅放行 span/p/div 会剥掉这些标签的 style。
+    styled_tags = {
+        "span",
+        "div",
+        "p",
+        "strong",
+        "b",
+        "em",
+        "i",
+        "u",
+        "s",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "blockquote",
+        "li",
+    }
     allowed_attrs = {
         "a": {"href", "title", "target", "rel"},
         "img": {"src", "alt", "title", "width", "height", "style"},
-        "span": {"style"},
-        "div": {"style"},
-        "p": {"style"},
+        **{tag: {"style"} for tag in styled_tags},
     }
     safe_protocols = ("http://", "https://", "/", "#")
     void_tags = {"br", "img"}

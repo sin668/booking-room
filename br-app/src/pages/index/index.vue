@@ -25,6 +25,7 @@
     <!-- Main content -->
     <scroll-view
       class="content"
+      :style="{ height: contentHeight }"
       scroll-y
       refresher-enabled
       :refresher-triggered="refreshing"
@@ -165,6 +166,11 @@ export default {
     this.unwatchIMUnread()
   },
   computed: {
+    contentHeight() {
+      // 与顶部占位块同用真实状态栏高度，避免小程序端 --status-bar-height 固定 25px 导致整页可被上推
+      return `calc(100vh - ${this.statusBarHeight}px - 88rpx)`
+    },
+
     bellUnreadCount() {
       return this.notificationUnread + this.imUnread
     },
@@ -440,9 +446,6 @@ export default {
 }
 
 /* Content */
-.content {
-  height: calc(100vh - var(--status-bar-height, 44px) - 88rpx);
-}
 
 .bottom-space {
   height: 24rpx;

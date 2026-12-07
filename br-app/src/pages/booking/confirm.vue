@@ -80,6 +80,24 @@
           </view>
         </view>
 
+        <!-- Points Row -->
+        <view class="card coupon-row-card points-row-card" @tap="openPointsSheet">
+          <view class="coupon-row-left">
+            <view class="small-icon-wrap points-icon">
+              <view class="coin-icon" />
+            </view>
+            <text class="coupon-row-title">积分</text>
+          </view>
+          <view class="coupon-row-right">
+            <text v-if="isExistingBooking" class="coupon-row-muted">不可更改</text>
+            <text v-else-if="pointsLoading" class="coupon-row-muted">加载中</text>
+            <text v-else-if="pointsLoadError" class="coupon-row-muted">加载失败</text>
+            <text v-else-if="selectedPoints" class="coupon-row-discount">-¥{{ pointsDiscountText }}</text>
+            <text v-else class="coupon-row-muted">{{ pointsSummaryText }}</text>
+            <text class="chevron">›</text>
+          </view>
+        </view>
+
         <!-- Payment Method Card -->
         <view class="card payment-card">
           <view class="payment-title">支付方式</view>
@@ -127,6 +145,13 @@
             <text class="price-label">优惠券抵扣</text>
             <text :class="['price-value', { discount: discountAmountNum > 0 }]">
               {{ discountAmountNum > 0 ? '-¥' + discountAmount : '¥0.00' }}
+            </text>
+          </view>
+
+          <view class="price-row">
+            <text class="price-label">积分抵扣</text>
+            <text :class="['price-value', { discount: pointsDiscountNum > 0 }]">
+              {{ pointsDiscountNum > 0 ? '-¥' + pointsDiscountText : '¥0.00' }}
             </text>
           </view>
 
@@ -250,6 +275,47 @@
         </scroll-view>
       </view>
     </view>
+
+    <!-- Points Bottom Sheet -->
+    <view v-if="showPointsSheet" class="sheet-overlay" @tap="closePointsSheet">
+      <view class="coupon-sheet" @tap.stop>
+        <view class="drag-handle" />
+        <view class="sheet-header">
+          <text class="sheet-title">选择积分抵扣</text>
+          <text class="sheet-close" @tap="closePointsSheet">×</text>
+        </view>
+
+        <view :class="['sheet-coupon-option', { active: !selectedPoints }]" @tap="clearPointsAndClose">
+          <view class="sheet-coupon-main">
+            <text class="sheet-coupon-name">不使用积分</text>
+            <text class="sheet-coupon-desc">100 积分抵 ¥1.00，仅按 100 的倍数抵扣</text>
+          </view>
+          <view class="coupon-radio">
+            <view v-if="!selectedPoints" class="coupon-radio-dot" />
+          </view>
+        </view>
+
+        <scroll-view class="sheet-coupon-list" scroll-y>
+          <view
+            v-for="option in pointsOptions"
+            :key="option.points"
+            :class="['sheet-coupon-option', { active: selectedPoints === option.points }]"
+            @tap="selectPointsOption(option)"
+          >
+            <view class="sheet-coupon-main">
+              <view class="coupon-name-row">
+                <text class="sheet-coupon-name">{{ option.points }} 积分</text>
+                <text class="coupon-discount">-¥{{ option.discountText }}</text>
+              </view>
+              <text class="coupon-payable">使用后实付 ¥{{ option.payableText }}</text>
+            </view>
+            <view class="coupon-radio">
+              <view v-if="selectedPoints === option.points" class="coupon-radio-dot" />
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -263,6 +329,7 @@ import {
   fetchWalletBalance,
   payPendingBooking,
 } from '@/services/bookingPageService'
+import { getCheckinSummary } from '@/api/checkin'
 import { createPaymentStatusError, pollPaymentStatus } from '@/services/paymentPolling'
 import { SEAT_ZONE_LABELS } from '@/constants/booking'
 import {
@@ -312,6 +379,12 @@ export default {
       couponTouched: false,
       couponOriginalPrice: '',
       couponRequestId: 0,
+      pointsBalance: 0,
+      pointsLoading: false,
+      pointsLoadError: false,
+      pointsRequestId: 0,
+      showPointsSheet: false,
+      selectedPoints: 0,
       walletBalance: 0,
       walletLoading: false,
       walletLoadError: false,
@@ -360,16 +433,51 @@ export default {
       return this.money(this.selectedCoupon?.discount_amount || 0)
     },
 
+    couponPayableNum() {
+      const base = this.selectedCoupon
+        ? Number(this.selectedCoupon.payable_amount)
+        : Number(this.originalPrice)
+      return Number.isFinite(base) && base > 0 ? base : 0
+    },
+
     payableAmount() {
-      if (this.selectedCoupon) {
-        return this.money(this.selectedCoupon.payable_amount)
-      }
-      return this.originalPrice
+      return this.money(Math.max(0, this.couponPayableNum - this.pointsDiscountNum))
     },
 
     payableAmountNum() {
       const value = Number(this.payableAmount)
       return Number.isFinite(value) ? value : 0
+    },
+
+    pointsDiscountNum() {
+      return Number(this.selectedPoints) > 0 ? Number(this.selectedPoints) / 100 : 0
+    },
+
+    pointsDiscountText() {
+      return this.money(this.pointsDiscountNum)
+    },
+
+    maxUsablePoints() {
+      const capByPoints = Math.floor((Number(this.pointsBalance) || 0) / 100)
+      const capByAmount = Math.floor(this.couponPayableNum + 1e-9)
+      return Math.max(0, Math.min(capByPoints, capByAmount)) * 100
+    },
+
+    pointsOptions() {
+      const max = this.maxUsablePoints
+      const total = Math.floor(max / 100)
+      const limit = 200
+      const options = []
+      for (let index = 1; index <= Math.min(total, limit); index += 1) {
+        options.push(this.buildPointsOption(index * 100))
+      }
+      if (total > limit) options.push(this.buildPointsOption(max))
+      return options
+    },
+
+    pointsSummaryText() {
+      if (Number(this.pointsBalance) >= 100) return `可用 ${this.pointsBalance} 积分`
+      return '暂无可用'
     },
 
     isBalanceInsufficient() {
@@ -421,6 +529,14 @@ export default {
     },
   },
 
+  watch: {
+    maxUsablePoints(value) {
+      if (Number(this.selectedPoints) > value) {
+        this.selectedPoints = value
+      }
+    },
+  },
+
   onLoad(options) {
     if (!ensureLogin()) return
     if (options.booking_id) {
@@ -469,6 +585,7 @@ export default {
         } else {
           await Promise.all([
             this.loadAvailableCoupons(),
+            this.loadPointsBalance(),
             this.loadWalletBalance(),
           ])
         }
@@ -546,6 +663,30 @@ export default {
       }
     },
 
+    async loadPointsBalance() {
+      const requestId = ++this.pointsRequestId
+      this.pointsLoading = true
+      this.pointsLoadError = false
+      try {
+        const res = await getCheckinSummary({ month: this.currentMonthString() })
+        if (requestId !== this.pointsRequestId) return
+        this.pointsBalance = Number(res?.points) || 0
+      } catch {
+        if (requestId !== this.pointsRequestId) return
+        this.pointsLoadError = true
+      } finally {
+        if (requestId === this.pointsRequestId) {
+          this.pointsLoading = false
+        }
+      }
+    },
+
+    currentMonthString() {
+      const now = new Date()
+      const month = String(now.getMonth() + 1).padStart(2, '0')
+      return `${now.getFullYear()}-${month}`
+    },
+
     couponUnavailableReason(coupon) {
       if (coupon.selectable === false) return coupon.unavailable_reason || '当前订单不可用'
       const price = Number(this.originalPrice) || 0
@@ -597,6 +738,41 @@ export default {
       this.showCouponSheet = false
     },
 
+    buildPointsOption(points) {
+      return {
+        points,
+        discountText: this.money(points / 100),
+        payableText: this.money(Math.max(0, this.couponPayableNum - points / 100)),
+      }
+    },
+
+    openPointsSheet() {
+      if (this.isExistingBooking) return
+      if (this.pointsLoadError) {
+        this.loadPointsBalance()
+        return
+      }
+      if (!this.maxUsablePoints) {
+        uni.showToast({ title: '暂无可用积分', icon: 'none' })
+        return
+      }
+      this.showPointsSheet = true
+    },
+
+    closePointsSheet() {
+      this.showPointsSheet = false
+    },
+
+    selectPointsOption(option) {
+      this.selectedPoints = option.points
+      this.closePointsSheet()
+    },
+
+    clearPointsAndClose() {
+      this.selectedPoints = 0
+      this.closePointsSheet()
+    },
+
     selectPaymentMethod(method) {
       if (method === 'balance' || method === 'wechat') {
         this.paymentMethod = method
@@ -626,6 +802,9 @@ export default {
           if (this.selectedCouponId) {
             payload.coupon_id = this.selectedCouponId
           }
+          if (this.selectedPoints > 0) {
+            payload.points_used = this.selectedPoints
+          }
           booking = await createBookingOrder(payload)
         }
 
@@ -645,12 +824,17 @@ export default {
         this.showBookingSuccess(booking)
         if (this.paymentMethod === 'balance') {
           this.loadWalletBalance()
+          this.loadPointsBalance()
         }
       } catch (err) {
         if (this.isCouponUnavailableError(err)) {
           uni.showToast({ title: '卡券不可用，请重新选择', icon: 'none' })
           this.clearCoupon()
           await this.loadAvailableCoupons()
+        } else if (this.isPointsError(err)) {
+          uni.showToast({ title: this.errorText(err) || '积分不可用，请重新选择', icon: 'none' })
+          this.selectedPoints = 0
+          await this.loadPointsBalance()
         } else if (this.isBookingConflictError(err)) {
           uni.showToast({ title: '该座位该时段已被预约，请重新选择', icon: 'none' })
         } else if (this.isWalletBalanceInsufficientError(err)) {
@@ -755,6 +939,10 @@ export default {
       const text = this.errorText(err)
       const code = err?.code || err?.status || err?.statusCode
       return code === 'coupon_unavailable' || /卡券|coupon|优惠券|不可用|重新选择/i.test(text)
+    },
+
+    isPointsError(err) {
+      return /积分/.test(this.errorText(err))
     },
 
     isBookingConflictError(err) {
@@ -934,6 +1122,33 @@ export default {
 
 .coupon-icon {
   background: rgba(255, 107, 107, 0.12);
+}
+
+.points-row-card {
+  animation-delay: 0.06s;
+}
+
+.points-icon {
+  background: rgba(250, 173, 20, 0.14);
+}
+
+.coin-icon {
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: 50%;
+  background: #FAAD14;
+  position: relative;
+}
+
+.coin-icon::after {
+  content: '';
+  position: absolute;
+  top: 8rpx;
+  left: 8rpx;
+  right: 8rpx;
+  bottom: 8rpx;
+  border-radius: 50%;
+  border: 3rpx solid rgba(255, 255, 255, 0.9);
 }
 
 .balance-icon {

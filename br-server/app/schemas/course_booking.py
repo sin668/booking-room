@@ -23,6 +23,7 @@ class CourseBookingCreate(BaseModel):
     booking_type: str = Field(..., pattern="^(fixed|custom)$")
     lesson_ids: list[int] = Field(..., min_length=1)
     schedule_type: str = Field(..., pattern="^(fixed|custom)$")
+    points_used: int = 0
     payment_method: str = Field(..., pattern="^(balance|wechat)$")
     coupon_id: int | None = None
     # 自定义预约的时间信息
@@ -39,6 +40,8 @@ class CourseBookingResponse(BaseModel):
     lesson_titles: list[str]
     original_price: float
     discount_amount: float
+    points_used: int = 0
+    points_discount: float = 0.0
     total_price: float
     payment_status: str
     payment_method: str

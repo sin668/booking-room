@@ -24,7 +24,7 @@ from app.schemas.course_booking import (
     CourseBookingCreate,
     CourseBookingResponse,
 )
-from app.services import coupon_service
+from app.services import coupon_service, points_service
 from app.services.notification_service import NotificationService
 from app.core.config import settings
 from app.utils.time_slots import build_time_slots_from_date
@@ -405,6 +405,13 @@ class CourseBookingService:
             except coupon_service.CouponError as exc:
                 raise CouponUnavailableError("卡券不可用，请重新选择") from exc
 
+        # 4.5 积分抵扣（100 积分抵 1 元，券后金额为上限）
+        points_used = int(data.points_used or 0)
+        points_discount = await points_service.validate_and_deduct_points(
+            db, user_id, points_used, total_price
+        )
+        total_price = (total_price - points_discount).quantize(Decimal("0.01"))
+
         # 5. 余额支付检查
         balance_payment = data.payment_method == "balance"
         user = None
@@ -512,6 +519,8 @@ class CourseBookingService:
             status=initial_status,
             original_price=original_price,
             discount_amount=discount_amount,
+            points_used=points_used,
+            points_discount=points_discount,
             total_price=total_price,
             coupon_id=data.coupon_id,
             payment_method=data.payment_method,
@@ -591,6 +600,8 @@ class CourseBookingService:
             lesson_titles=lesson_titles,
             original_price=float(original_price),
             discount_amount=float(discount_amount),
+            points_used=points_used,
+            points_discount=float(points_discount),
             total_price=float(total_price),
             payment_status=booking.payment_status,
             payment_method=data.payment_method,
@@ -638,6 +649,7 @@ class CourseBookingService:
             booking.status = "cancelled"
             booking.cancelled_at = now
             await coupon_service.restore_user_coupon_for_booking(db, booking)
+            await points_service.restore_points_for_booking(db, booking)
             await db.flush()
             return {
                 "booking_id": booking.id,
@@ -676,8 +688,9 @@ class CourseBookingService:
         booking.cancelled_at = now
         booking.refund_amount = refund_amount
 
-        # 恢复优惠券
+        # 恢复优惠券与积分
         await coupon_service.restore_user_coupon_for_booking(db, booking)
+        await points_service.restore_points_for_booking(db, booking)
 
         # 创建退款流水
         wallet_transaction = WalletTransaction(

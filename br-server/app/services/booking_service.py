@@ -54,7 +54,7 @@ from app.domain.booking_status import (
     resolve_course_status,
     resolve_seat_status,
 )
-from app.services import coupon_service
+from app.services import coupon_service, points_service
 from app.services.data_scope import booking_scope_condition, readonly_creators
 from app.services.notification_service import NotificationService
 from app.services.booking_cancellation_policy import (
@@ -214,6 +214,8 @@ def _build_booking_response(
         status=booking.status,
         original_price=booking.original_price,
         discount_amount=booking.discount_amount,
+        points_used=booking.points_used or 0,
+        points_discount=booking.points_discount or Decimal("0.00"),
         total_price=booking.total_price,
         coupon_id=booking.coupon_id,
         payment_method=booking.payment_method,
@@ -293,9 +295,14 @@ async def create_booking(
         total_price = coupon_result.payable_amount
         user_coupon = coupon_result.user_coupon
 
+    points_used = int(data.points_used or 0)
+    points_discount = await points_service.validate_and_deduct_points(
+        db, user_id, points_used, total_price
+    )
+    total_price = (total_price - points_discount).quantize(Decimal("0.01"))
+
     balance_payment = data.payment_method == PaymentMethodEnum.BALANCE
     user = None
-    total_price = total_price.quantize(Decimal("0.01"))
 
     if balance_payment:
         user_result = await db.execute(
@@ -329,6 +336,8 @@ async def create_booking(
         status=initial_status,
         original_price=original_price,
         discount_amount=discount_amount,
+        points_used=points_used,
+        points_discount=points_discount,
         total_price=total_price,
         coupon_id=data.coupon_id,
         payment_method=data.payment_method.value,
@@ -736,6 +745,7 @@ async def cancel_booking(
         booking.status = "cancelled"
         booking.cancelled_at = now
         await coupon_service.restore_user_coupon_for_booking(db, booking)
+        await points_service.restore_points_for_booking(db, booking)
         await db.flush()
         # 课程预约订单 seat_id 为 NULL（不占座），用 scalar_one_or_none 避免 NoResultFound
         seat = (await db.execute(select(Seat).where(Seat.id == booking.seat_id))).scalar_one_or_none()
@@ -783,6 +793,7 @@ async def cancel_booking(
     booking.refund_amount = policy.refund_amount
     booking.cancel_policy = policy.policy
     await coupon_service.restore_user_coupon_for_booking(db, booking)
+    await points_service.restore_points_for_booking(db, booking)
 
     wallet_transaction = WalletTransaction(
         user_id=str(user_id),
@@ -1310,6 +1321,7 @@ async def admin_cancel_booking(db: AsyncSession, booking_id: int) -> BookingAdmi
             booking.refund_amount = refund_amount
             booking.cancel_policy = "full_refund"
             await coupon_service.restore_user_coupon_for_booking(db, booking)
+            await points_service.restore_points_for_booking(db, booking)
 
             wallet_transaction = WalletTransaction(
                 user_id=booking.user_id,

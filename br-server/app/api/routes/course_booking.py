@@ -14,6 +14,7 @@ from app.services.course_booking_service import (
     LessonValidationError,
     WalletBalanceInsufficientError,
 )
+from app.services import points_service
 
 router = APIRouter(tags=["course-booking"])
 
@@ -51,6 +52,8 @@ async def create_course_booking(
     except LessonValidationError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     except CouponUnavailableError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except points_service.PointsError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     except WalletBalanceInsufficientError as exc:
         raise HTTPException(

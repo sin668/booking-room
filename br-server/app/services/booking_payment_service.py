@@ -25,7 +25,7 @@ from app.models.seat import Seat
 from app.models.study_room import StudyRoom
 from app.models.user import User
 from app.schemas.booking import PaymentStatusResponse
-from app.services import coupon_service
+from app.services import coupon_service, points_service
 from app.services.notification_service import NotificationService
 from app.services.wechat_pay_client import (
     WechatPayConfigError,
@@ -326,6 +326,7 @@ class BookingPaymentService:
             booking.payment_status = "failed"
             booking.next_payment_check_at = None
             await coupon_service.restore_user_coupon_for_booking(self._db, booking)
+            await points_service.restore_points_for_booking(self._db, booking)
             return
 
         if is_pending_trade_state(trade_state) or not trade_state:
@@ -336,3 +337,4 @@ class BookingPaymentService:
         booking.payment_status = "failed"
         booking.next_payment_check_at = None
         await coupon_service.restore_user_coupon_for_booking(self._db, booking)
+        await points_service.restore_points_for_booking(self._db, booking)

@@ -21,6 +21,10 @@ class Booking(Base):
     status: Mapped[str] = mapped_column(String(20), default=BookingStatus.IN_PROGRESS.value, nullable=False)
     original_price: Mapped[float] = mapped_column(Numeric(10, 2), default=0, nullable=False)
     discount_amount: Mapped[float] = mapped_column(Numeric(10, 2), default=0, nullable=False)
+    points_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="使用积分数")
+    points_discount: Mapped[float] = mapped_column(
+        Numeric(10, 2), default=0, nullable=False, comment="积分抵扣金额"
+    )
     total_price: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
     coupon_id: Mapped[int | None] = mapped_column(ForeignKey("user_coupons.id"), nullable=True)
     payment_method: Mapped[str] = mapped_column(String(20), default="balance", nullable=False)

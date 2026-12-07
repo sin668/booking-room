@@ -239,6 +239,23 @@
           </view>
         </view>
 
+        <!-- Points Row -->
+        <view class="card coupon-card points-card" @tap="openPointsSheet">
+          <view class="coupon-row-left">
+            <view class="small-icon-wrap points-icon">
+              <view class="coin-icon" />
+            </view>
+            <text class="coupon-row-title">积分</text>
+          </view>
+          <view class="coupon-row-right">
+            <text v-if="pointsLoading" class="coupon-row-muted">加载中</text>
+            <text v-else-if="pointsLoadError" class="coupon-row-muted">加载失败</text>
+            <text v-else-if="selectedPoints" class="coupon-row-discount">-¥{{ pointsDiscountText }}</text>
+            <text v-else class="coupon-row-muted">{{ pointsSummaryText }}</text>
+            <text class="chevron">›</text>
+          </view>
+        </view>
+
         <!-- Payment Method -->
         <view class="card payment-card">
           <view class="payment-title">支付方式</view>
@@ -289,6 +306,12 @@
             <text class="price-label">优惠券</text>
             <text :class="['price-value', { discount: priceSummary.couponDiscount > 0 }]">
               {{ priceSummary.couponDiscount > 0 ? '-¥' + priceSummary.couponDiscount : '¥0.00' }}
+            </text>
+          </view>
+          <view class="price-row">
+            <text class="price-label">积分抵扣</text>
+            <text :class="['price-value', { discount: pointsDiscountNum > 0 }]">
+              {{ pointsDiscountNum > 0 ? '-¥' + pointsDiscountText : '¥0.00' }}
             </text>
           </view>
           <view class="price-divider" />
@@ -402,12 +425,54 @@
         </scroll-view>
       </view>
     </view>
+
+    <!-- Points Bottom Sheet -->
+    <view v-if="showPointsSheet" class="sheet-overlay" @tap="closePointsSheet">
+      <view class="coupon-sheet" @tap.stop>
+        <view class="drag-handle" />
+        <view class="sheet-header">
+          <text class="sheet-title">选择积分抵扣</text>
+          <text class="sheet-close" @tap="closePointsSheet">×</text>
+        </view>
+
+        <view :class="['sheet-coupon-option', { active: !selectedPoints }]" @tap="clearPointsAndClose">
+          <view class="sheet-coupon-main">
+            <text class="sheet-coupon-name">不使用积分</text>
+            <text class="sheet-coupon-desc">100 积分抵 ¥1.00，仅按 100 的倍数抵扣</text>
+          </view>
+          <view class="coupon-radio">
+            <view v-if="!selectedPoints" class="coupon-radio-dot" />
+          </view>
+        </view>
+
+        <scroll-view class="sheet-coupon-list" scroll-y>
+          <view
+            v-for="option in pointsOptions"
+            :key="option.points"
+            :class="['sheet-coupon-option', { active: selectedPoints === option.points }]"
+            @tap="selectPointsOption(option)"
+          >
+            <view class="sheet-coupon-main">
+              <view class="coupon-name-row">
+                <text class="sheet-coupon-name">{{ option.points }} 积分</text>
+                <text class="coupon-discount">-¥{{ option.discountText }}</text>
+              </view>
+              <text class="coupon-payable">使用后实付 ¥{{ option.payableText }}</text>
+            </view>
+            <view class="coupon-radio">
+              <view v-if="selectedPoints === option.points" class="coupon-radio-dot" />
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+    </view>
   </view>
 </template>
 
 <script>
 import { getCourseLessons, createCourseBooking } from '@/api/courseBooking'
 import { getBalance } from '@/api/wallet'
+import { getCheckinSummary } from '@/api/checkin'
 import { getAvailableCouponsForBooking } from '@/api/coupons'
 import { formatMoney, formatCourseSchedule, formatCourseStartDate } from '@/utils/formatters'
 import { ensureLogin } from '@/utils/auth'
@@ -446,6 +511,14 @@ export default {
       couponLoading: false,
       showCouponSheet: false,
       couponTouched: false,
+
+      // Points
+      pointsBalance: 0,
+      pointsLoading: false,
+      pointsLoadError: false,
+      pointsRequestId: 0,
+      showPointsSheet: false,
+      selectedPoints: 0,
 
       // Payment
       paymentMethod: 'balance',
@@ -610,7 +683,8 @@ export default {
         const originalPrice = money(nonFreeLessons.length * unitPrice)
         const standardTotal = nonFreeLessons.length * unitPrice
         const discountAmount = money(Math.max(0, standardTotal - this.currentFullPackagePrice))
-        const totalPrice = money(Math.max(0, this.currentFullPackagePrice - couponDiscount))
+        const payableBeforePoints = Math.max(0, this.currentFullPackagePrice - couponDiscount)
+        const totalPrice = money(Math.max(0, payableBeforePoints - this.pointsDiscountNum))
         return { originalPrice, discountAmount, couponDiscount, totalPrice, unitPrice }
       }
 
@@ -621,7 +695,8 @@ export default {
       const count = selectedNonFree.length
       const originalPrice = money(count * unitPrice)
       const discountAmount = '0.00'
-      const totalPrice = money(Math.max(0, count * unitPrice - couponDiscount))
+      const payableBeforePoints = Math.max(0, count * unitPrice - couponDiscount)
+      const totalPrice = money(Math.max(0, payableBeforePoints - this.pointsDiscountNum))
       return { originalPrice, discountAmount, couponDiscount, totalPrice, unitPrice }
     },
 
@@ -675,11 +750,54 @@ export default {
       }
       return '暂无可用'
     },
+
+    pointsBaseAmount() {
+      const base = this.couponBasePrice - (Number(this.couponDiscount) || 0)
+      return base > 0 ? base : 0
+    },
+
+    pointsDiscountNum() {
+      return Number(this.selectedPoints) > 0 ? Number(this.selectedPoints) / 100 : 0
+    },
+
+    pointsDiscountText() {
+      return money(this.pointsDiscountNum)
+    },
+
+    maxUsablePoints() {
+      const capByPoints = Math.floor((Number(this.pointsBalance) || 0) / 100)
+      const capByAmount = Math.floor(this.pointsBaseAmount + 1e-9)
+      return Math.max(0, Math.min(capByPoints, capByAmount)) * 100
+    },
+
+    pointsOptions() {
+      const max = this.maxUsablePoints
+      const total = Math.floor(max / 100)
+      const limit = 200
+      const options = []
+      for (let index = 1; index <= Math.min(total, limit); index += 1) {
+        options.push(this.buildPointsOption(index * 100))
+      }
+      if (total > limit) options.push(this.buildPointsOption(max))
+      return options
+    },
+
+    pointsSummaryText() {
+      if (this.pointsBaseAmount <= 0) return '请先选择课时'
+      if (Number(this.pointsBalance) >= 100) return `可用 ${this.pointsBalance} 积分`
+      return '暂无可用'
+    },
   },
 
   watch: {
     couponBasePrice(price) {
       this.applyCouponForPrice(price)
+    },
+
+    maxUsablePoints(value) {
+      if (Number(this.selectedPoints) > value) {
+        this.selectedPoints = value
+      }
     },
   },
 
@@ -737,6 +855,7 @@ export default {
 
         await Promise.all([
           this.loadWalletBalance(),
+          this.loadPointsBalance(),
           this.loadAvailableCoupons(),
         ])
       } catch (err) {
@@ -753,6 +872,30 @@ export default {
       } catch {
         // silent
       }
+    },
+
+    async loadPointsBalance() {
+      const requestId = ++this.pointsRequestId
+      this.pointsLoading = true
+      this.pointsLoadError = false
+      try {
+        const res = await getCheckinSummary({ month: this.currentMonthString() })
+        if (requestId !== this.pointsRequestId) return
+        this.pointsBalance = Number(res?.points) || 0
+      } catch {
+        if (requestId !== this.pointsRequestId) return
+        this.pointsLoadError = true
+      } finally {
+        if (requestId === this.pointsRequestId) {
+          this.pointsLoading = false
+        }
+      }
+    },
+
+    currentMonthString() {
+      const now = new Date()
+      const month = String(now.getMonth() + 1).padStart(2, '0')
+      return `${now.getFullYear()}-${month}`
     },
 
     async loadAvailableCoupons() {
@@ -935,6 +1078,44 @@ export default {
       this.closeCouponSheet()
     },
 
+    buildPointsOption(points) {
+      return {
+        points,
+        discountText: money(points / 100),
+        payableText: money(Math.max(0, this.pointsBaseAmount - points / 100)),
+      }
+    },
+
+    openPointsSheet() {
+      if (this.pointsLoadError) {
+        this.loadPointsBalance()
+        return
+      }
+      if (this.pointsBaseAmount <= 0) {
+        uni.showToast({ title: '请先选择课时', icon: 'none' })
+        return
+      }
+      if (!this.maxUsablePoints) {
+        uni.showToast({ title: '暂无可用积分', icon: 'none' })
+        return
+      }
+      this.showPointsSheet = true
+    },
+
+    closePointsSheet() {
+      this.showPointsSheet = false
+    },
+
+    selectPointsOption(option) {
+      this.selectedPoints = option.points
+      this.closePointsSheet()
+    },
+
+    clearPointsAndClose() {
+      this.selectedPoints = 0
+      this.closePointsSheet()
+    },
+
     async submitOrder() {
       if (this.submitting) return
       if (this.selectedLessonIds.length === 0) {
@@ -967,6 +1148,9 @@ export default {
           bookingData.start_date = this.selectedWeekdayDate || null
           bookingData.time_slot = this.selectedTimeSlot || null
         }
+        if (this.selectedPoints > 0) {
+          bookingData.points_used = this.selectedPoints
+        }
         
         const res = await createCourseBooking(bookingData)
 
@@ -984,10 +1168,16 @@ export default {
 
         if (this.paymentMethod === 'balance') {
           this.loadWalletBalance()
+          this.loadPointsBalance()
         }
       } catch (err) {
+        const errText = err?.message || err?.detail || ''
         if (this.isPaymentCancel(err)) {
           uni.showToast({ title: '支付已取消', icon: 'none' })
+        } else if (/积分/.test(errText)) {
+          uni.showToast({ title: errText, icon: 'none' })
+          this.selectedPoints = 0
+          this.loadPointsBalance()
         } else if (err?.paymentFailed) {
           uni.showToast({ title: '支付失败，请重试', icon: 'none' })
         } else {
@@ -1165,6 +1355,7 @@ function money(value) {
 .lesson-card { animation-delay: 0.1s; }
 .schedule-card { animation-delay: 0.12s; }
 .coupon-card { animation-delay: 0.15s; }
+.points-card { animation-delay: 0.16s; }
 .payment-card { animation-delay: 0.18s; }
 .price-card { animation-delay: 0.2s; }
 
@@ -1850,6 +2041,29 @@ function money(value) {
 
 .coupon-icon {
   background: rgba(255, 107, 107, 0.12);
+}
+
+.points-icon {
+  background: rgba(250, 173, 20, 0.14);
+}
+
+.coin-icon {
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: 50%;
+  background: #FAAD14;
+  position: relative;
+}
+
+.coin-icon::after {
+  content: '';
+  position: absolute;
+  top: 8rpx;
+  left: 8rpx;
+  right: 8rpx;
+  bottom: 8rpx;
+  border-radius: 50%;
+  border: 3rpx solid rgba(255, 255, 255, 0.9);
 }
 
 .ticket-icon {

@@ -47,6 +47,7 @@ class BookingCreate(BaseModel):
     start_time: time
     end_time: time
     coupon_id: int | None = None
+    points_used: int = 0
     payment_method: PaymentMethodEnum = PaymentMethodEnum.BALANCE
 
 
@@ -61,6 +62,8 @@ class BookingResponse(BaseModel):
     status: str
     original_price: Decimal
     discount_amount: Decimal
+    points_used: int = 0
+    points_discount: Decimal = Decimal("0.00")
     total_price: Decimal
     coupon_id: int | None
     payment_method: str

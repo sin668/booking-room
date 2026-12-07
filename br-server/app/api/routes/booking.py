@@ -21,7 +21,7 @@ from app.schemas.booking import (
     PaymentMethodEnum,
     PaymentStatusResponse,
 )
-from app.services import booking_service
+from app.services import booking_service, points_service
 from app.services.booking_payment_service import (
     BookingPaymentAlreadyProcessedError,
     BookingPaymentNotFoundError,
@@ -96,6 +96,8 @@ async def create_booking(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="结束时间必须晚于开始时间")
     except booking_service.BookingCouponUnavailableError:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="卡券不可用，请重新选择")
+    except points_service.PointsError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except WechatOpenIdRequiredError as e:
         await db.rollback()
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))

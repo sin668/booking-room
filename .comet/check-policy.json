@@ -3,17 +3,20 @@
   "argv": [
     "/bin/sh",
     "-c",
-    "export PATH=\"/Users/linhuanbin/.reflex/.nvm/versions/node/v22.22.0/bin:$PATH\" && export PYTHONDONTWRITEBYTECODE=1 && cd br-server && .venv/bin/python -m pytest tests/test_banner_service.py tests/test_admin_banner_api.py -q -p no:cacheprovider && cd ../br-admin && npm run build"
+    "export PATH=\"/Users/linhuanbin/.reflex/.nvm/versions/node/v22.22.0/bin:$PATH\" && export PYTHONDONTWRITEBYTECODE=1 && cd br-server && .venv/bin/python -m pytest tests/test_activity_coupon_campaign.py -q -p no:cacheprovider && cd ../br-admin && pnpm build && cd ../br-app && npm run build:mp-weixin"
   ],
   "cwd": ".",
   "files": [
     "br-server/app",
-    "br-server/tests",
-    "br-admin/src/api",
-    "br-admin/src/views/banner",
-    "br-admin/src/router/icons.ts",
-    "openspec/changes/admin-banner-management"
+    "br-server/tests/test_activity_coupon_campaign.py",
+    "br-server/alembic/versions/2026_12_07_1000-u6v1w3x4y5z6_add_condition_fields_to_activities.py",
+    "br-admin/src/api/activity",
+    "br-admin/src/views/activity",
+    "br-app/src/pages-sub/activity",
+    "docs/api.md",
+    "openspec/changes/activity-conditions-richtext"
   ],
+  "env": ["PATH", "PYTHONDONTWRITEBYTECODE", "HOME"],
   "git": "none",
   "taskCheckboxes": "ignore"
 }

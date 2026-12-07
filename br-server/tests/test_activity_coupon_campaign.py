@@ -515,3 +515,64 @@ class TestActivityConditions:
         assert evaluation is not None
         assert evaluation.met is True
         assert evaluation.progress == 12.5
+
+    @pytest.mark.asyncio
+    async def test_total_checkin_condition_uses_total_days(
+        self, db_session: AsyncSession
+    ):
+        activity, _, _ = await _seed_activity_coupon(db_session)
+        activity.condition_type = "total_checkin"
+        activity.condition_value = 3
+        await db_session.flush()
+        today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
+        db_session.add_all(
+            [
+                CheckinRecord(user_id=USER_ID, checkin_date=today, source="daily"),
+                CheckinRecord(user_id=USER_ID, checkin_date=today - timedelta(days=3), source="daily"),
+            ]
+        )
+        await db_session.flush()
+
+        evaluation = await activity_condition_service.evaluate_condition(db_session, activity, USER_ID)
+
+        assert evaluation is not None
+        assert evaluation.progress == 2
+        assert evaluation.met is False
+
+    @pytest.mark.asyncio
+    async def test_consecutive_study_days_condition_uses_max_streak(
+        self, db_session: AsyncSession, monkeypatch
+    ):
+        activity, _, _ = await _seed_activity_coupon(db_session)
+        activity.condition_type = "consecutive_study_days"
+        activity.condition_value = 5
+        await db_session.flush()
+
+        async def fake_metrics(db, user_id):
+            return 5, 1.0
+
+        monkeypatch.setattr(study_record_service, "get_condition_metrics", fake_metrics)
+
+        evaluation = await activity_condition_service.evaluate_condition(db_session, activity, USER_ID)
+
+        assert evaluation is not None
+        assert evaluation.progress == 5
+        assert evaluation.met is True
+
+    @pytest.mark.asyncio
+    async def test_guest_detail_returns_condition_without_progress(
+        self, client: AsyncClient, db_session: AsyncSession
+    ):
+        activity, _, _ = await _seed_activity_coupon(db_session)
+        activity.condition_type = "total_checkin"
+        activity.condition_value = 5
+        await db_session.flush()
+
+        resp = await client.get(f"/api/v1/activities/{activity.id}/")
+
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["condition_type"] == "total_checkin"
+        assert data["condition_value"] == 5
+        assert data["condition_progress"] is None
+        assert data["condition_met"] is None

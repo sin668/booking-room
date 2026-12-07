@@ -20,8 +20,8 @@
 
 ## 4. br-app 小程序端
 
-- [ ] 4.1 `src/pages-sub/activity/detail.vue`：`condition_met === false` 时全部卡券领取按钮置灰禁用，卡券区上方展示条件提示文案；点击提示按打卡类/学习类分别跳转签到打卡页或学习记录页。
-- [ ] 4.2 br-app 小程序构建验证（`build:mp-weixin`）通过。
+- [x] 4.1 `src/pages-sub/activity/detail.vue`：`condition_met === false` 时全部卡券领取按钮置灰禁用，卡券区上方展示条件提示文案；点击提示按打卡类/学习类分别跳转签到打卡页或学习记录页。
+- [x] 4.2 br-app 小程序构建验证（`build:mp-weixin`）通过。
 
 ## 5. 文档与质量
 

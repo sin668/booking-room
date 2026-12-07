@@ -36,6 +36,10 @@
         <view v-if="activityCoupons.length > 0" class="coupon-section">
           <text class="section-title">活动卡券</text>
 
+          <view v-if="conditionUnmet" class="condition-tip" @tap="goConditionTarget">
+            <text class="condition-tip-text">{{ conditionHintText }}</text>
+          </view>
+
           <view v-if="activityCoupons.length === 0" class="empty-coupons">
             <text class="empty-text">暂无可领取卡券</text>
           </view>
@@ -100,6 +104,13 @@ const STATUS_TEXT = {
   disabled: '已结束',
 }
 
+const CONDITION_TEXT = {
+  consecutive_checkin: { name: '连续打卡', unit: '天', target: '签到打卡', url: '/pages-sub/checkin/index' },
+  total_checkin: { name: '累计打卡', unit: '次', target: '签到打卡', url: '/pages-sub/checkin/index' },
+  consecutive_study_days: { name: '连续学习', unit: '天', target: '学习记录', url: '/pages-sub/study-record/index' },
+  total_study_hours: { name: '累计学习', unit: '小时', target: '学习记录', url: '/pages-sub/study-record/index' },
+}
+
 export default {
   data() {
     return {
@@ -124,6 +135,16 @@ export default {
     participantCount() {
       const count = Number(this.activity.participant_count || 0)
       return Number.isFinite(count) ? count : 0
+    },
+
+    conditionUnmet() {
+      return this.activity.condition_met === false
+    },
+
+    conditionHintText() {
+      const config = CONDITION_TEXT[this.activity.condition_type]
+      if (!config) return ''
+      return `您未完成${config.name}${this.activity.condition_value}${config.unit}，去${config.target}~`
     },
   },
 
@@ -193,7 +214,14 @@ export default {
     },
 
     canClaim(item) {
+      if (this.conditionUnmet) return false
       return item?.is_claimable === true || item?.claim_status === 'available'
+    },
+
+    goConditionTarget() {
+      const config = CONDITION_TEXT[this.activity.condition_type]
+      if (!config) return
+      uni.navigateTo({ url: config.url })
     },
 
     claimButtonText(item) {
@@ -322,6 +350,19 @@ export default {
   font-size: 30rpx;
   font-weight: 700;
   color: $text-primary;
+}
+
+.condition-tip {
+  margin-bottom: 22rpx;
+  padding: 18rpx 24rpx;
+  border-radius: 18rpx;
+  background: rgba(255, 159, 67, 0.12);
+}
+
+.condition-tip-text {
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #f08a24;
 }
 
 .rich-content {

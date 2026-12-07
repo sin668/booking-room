@@ -8,11 +8,18 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.booking import Booking
 from app.models.checkin import CheckinRecord, UserCheckinStats
+from app.models.course import Course
+from app.models.seat import Seat
+from app.models.study_room import StudyRoom
 from app.schemas.checkin import (
     CheckinActionResponse,
     CheckinCalendarMark,
     CheckinSummaryResponse,
+    PointsRecordBooking,
+    PointsRecordItem,
+    PointsRecordsResponse,
 )
 
 CHINA_TIMEZONE = ZoneInfo("Asia/Shanghai")
@@ -256,4 +263,189 @@ async def make_up(
     return CheckinActionResponse(
         summary=_build_summary(signed_dates, stats, today, today.replace(day=1)),
         restored_dates=ordered_dates,
+    )
+
+
+async def _build_checkin_point_events(
+    db: AsyncSession, user_id: uuid.UUID
+) -> list[PointsRecordItem]:
+    """按签到记录创建顺序重放，还原每条签到当时的奖励积分。"""
+    result = await db.execute(
+        select(CheckinRecord)
+        .where(CheckinRecord.user_id == user_id)
+        .order_by(CheckinRecord.created_at.asc(), CheckinRecord.id.asc())
+    )
+    signed_dates: set[date] = set()
+    items: list[PointsRecordItem] = []
+    for record in result.scalars().all():
+        signed_dates.add(record.checkin_date)
+        if record.source != "daily":
+            continue
+        streak = _calculate_streak(signed_dates, record.checkin_date)
+        bonus = WEEKLY_BONUS_POINTS if streak % WEEKLY_BONUS_INTERVAL == 0 else 0
+        items.append(
+            PointsRecordItem(
+                id=f"checkin-{record.id}",
+                type="checkin",
+                points=DAILY_REWARD_POINTS + bonus,
+                occurred_at=record.created_at,
+                checkin_date=record.checkin_date,
+                streak=streak,
+                bonus_points=bonus,
+            )
+        )
+    return items
+
+
+def _format_clock(value: object) -> str:
+    return value.strftime("%H:%M") if hasattr(value, "strftime") else ""
+
+
+def _build_booking_context(
+    booking: Booking,
+    room: StudyRoom | None,
+    seat: Seat | None,
+    course: Course | None,
+) -> PointsRecordBooking:
+    if booking.booking_type == "course" or course is not None:
+        title = course.name if course is not None else (room.name if room else "课程预约")
+        subtitle = (
+            f"开课日期 {booking.date:%Y-%m-%d}" if booking.date else "课程预约"
+        )
+        return PointsRecordBooking(
+            id=booking.id,
+            booking_type="course",
+            title=title,
+            subtitle=subtitle,
+            booking_date=booking.date,
+        )
+
+    title = room.name if room is not None else "自习室座位"
+    parts: list[str] = []
+    if seat is not None:
+        parts.append(f"{seat.seat_number}号座")
+    date_text = f"{booking.date:%m月%d日}" if booking.date else ""
+    clock = f"{_format_clock(booking.start_time)}-{_format_clock(booking.end_time)}".strip("-")
+    period = " ".join(part for part in (date_text, clock) if part)
+    if period:
+        parts.append(period)
+    return PointsRecordBooking(
+        id=booking.id,
+        booking_type="seat",
+        title=title,
+        subtitle=" · ".join(parts) or "座位预约",
+        booking_date=booking.date,
+    )
+
+
+async def _load_booking_contexts(
+    db: AsyncSession, bookings: list[Booking]
+) -> dict[int, PointsRecordBooking]:
+    room_ids = {booking.room_id for booking in bookings if booking.room_id}
+    seat_ids = {booking.seat_id for booking in bookings if booking.seat_id}
+    course_ids = {booking.course_id for booking in bookings if booking.course_id}
+
+    rooms: dict[int, StudyRoom] = {}
+    if room_ids:
+        rows = (await db.execute(select(StudyRoom).where(StudyRoom.id.in_(room_ids)))).scalars()
+        rooms = {row.id: row for row in rows}
+
+    seats: dict[int, Seat] = {}
+    if seat_ids:
+        rows = (await db.execute(select(Seat).where(Seat.id.in_(seat_ids)))).scalars()
+        seats = {row.id: row for row in rows}
+
+    courses: dict[int, Course] = {}
+    if course_ids:
+        rows = (await db.execute(select(Course).where(Course.id.in_(course_ids)))).scalars()
+        courses = {row.id: row for row in rows}
+
+    return {
+        booking.id: _build_booking_context(
+            booking,
+            rooms.get(booking.room_id),
+            seats.get(booking.seat_id) if booking.seat_id else None,
+            courses.get(booking.course_id) if booking.course_id else None,
+        )
+        for booking in bookings
+    }
+
+
+async def _build_booking_point_events(
+    db: AsyncSession, user_id: uuid.UUID
+) -> list[PointsRecordItem]:
+    result = await db.execute(
+        select(Booking)
+        .where(Booking.user_id == str(user_id), Booking.points_used > 0)
+        .order_by(Booking.created_at.asc(), Booking.id.asc())
+    )
+    bookings = list(result.scalars().all())
+    if not bookings:
+        return []
+
+    contexts = await _load_booking_contexts(db, bookings)
+    items: list[PointsRecordItem] = []
+    for booking in bookings:
+        points_used = int(booking.points_used or 0)
+        if points_used <= 0:
+            continue
+        context = contexts.get(booking.id)
+        discount = float(booking.points_discount or 0)
+        items.append(
+            PointsRecordItem(
+                id=f"booking-{booking.id}-deduct",
+                type="deduction",
+                points=-points_used,
+                occurred_at=booking.created_at,
+                points_discount=discount,
+                booking=context,
+            )
+        )
+        if booking.status == "cancelled":
+            items.append(
+                PointsRecordItem(
+                    id=f"booking-{booking.id}-refund",
+                    type="refund",
+                    points=points_used,
+                    occurred_at=booking.cancelled_at or booking.updated_at,
+                    points_discount=discount,
+                    booking=context,
+                )
+            )
+    return items
+
+
+async def get_points_records(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    page: int,
+    page_size: int,
+    record_type: str = "all",
+) -> PointsRecordsResponse:
+    stats = await _get_or_create_stats(db, user_id)
+    events = await _build_checkin_point_events(db, user_id)
+    events.extend(await _build_booking_point_events(db, user_id))
+
+    total_earned = sum(item.points for item in events if item.type == "checkin")
+    total_spent = sum(-item.points for item in events if item.type == "deduction")
+
+    if record_type != "all":
+        events = [item for item in events if item.type == record_type]
+
+    events.sort(
+        key=lambda item: (item.occurred_at or datetime.min, item.id),
+        reverse=True,
+    )
+    total = len(events)
+    start = (page - 1) * page_size
+    return PointsRecordsResponse(
+        balance=int(stats.points),
+        total_earned=total_earned,
+        total_spent=total_spent,
+        total=total,
+        page=page,
+        page_size=page_size,
+        has_more=page * page_size < total,
+        items=events[start : start + page_size],
     )

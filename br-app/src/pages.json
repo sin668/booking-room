@@ -131,6 +131,10 @@
           "style": { "navigationBarTitleText": "补签中心" }
         },
         {
+          "path": "points/records",
+          "style": { "navigationBarTitleText": "积分记录" }
+        },
+        {
           "path": "recharge/index",
           "style": { "navigationBarTitleText": "钱包充值" }
         },

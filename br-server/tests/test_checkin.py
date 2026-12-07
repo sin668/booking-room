@@ -1,14 +1,17 @@
 """Integration tests for the daily check-in API."""
 
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user_id
+from app.models.booking import Booking
 from app.models.checkin import CheckinRecord, UserCheckinStats
+from app.models.seat import Seat
+from app.models.study_room import StudyRoom
 from app.services import checkin_service
 
 USER_ID = uuid.UUID("22222222-2222-2222-2222-222222222222")
@@ -156,6 +159,168 @@ class TestSummary:
             "/api/v1/checkin/summary", params={"month": "2026-11"}
         )
         assert resp.status_code == 401
+
+
+class TestPointsRecords:
+    @pytest.mark.asyncio
+    async def test_checkin_records_replay_streak_bonus(
+        self, auth_client: AsyncClient, db_session: AsyncSession
+    ):
+        days = await _recent_days(7)
+        await _seed_records(db_session, days, points=55)
+
+        resp = await auth_client.get("/api/v1/checkin/points-records")
+        assert resp.status_code == 200
+        data = resp.json()
+
+        assert data["balance"] == 55
+        assert data["total_earned"] == 55
+        assert data["total_spent"] == 0
+        assert data["total"] == 7
+        assert data["has_more"] is False
+        assert all(item["type"] == "checkin" for item in data["items"])
+
+        bonus_items = [item for item in data["items"] if item["bonus_points"]]
+        assert len(bonus_items) == 1
+        assert bonus_items[0]["points"] == 25
+        assert bonus_items[0]["streak"] == 7
+        assert bonus_items[0]["checkin_date"] == days[-1].isoformat()
+
+    @pytest.mark.asyncio
+    async def test_makeup_records_do_not_award_points(
+        self, auth_client: AsyncClient, db_session: AsyncSession
+    ):
+        await _seed_records(
+            db_session,
+            [date(2026, 11, 20), date(2026, 11, 21)],
+            points=10,
+        )
+        db_session.add(
+            CheckinRecord(
+                user_id=USER_ID,
+                checkin_date=date(2026, 11, 22),
+                source="makeup",
+            )
+        )
+        await db_session.flush()
+
+        resp = await auth_client.get("/api/v1/checkin/points-records")
+        data = resp.json()
+        assert data["total"] == 2
+        assert data["total_earned"] == 10
+
+    @pytest.mark.asyncio
+    async def test_booking_deduction_and_cancel_refund(
+        self, auth_client: AsyncClient, db_session: AsyncSession
+    ):
+        room = StudyRoom(name="静思自习室", address="测试路 1 号", status="open")
+        db_session.add(room)
+        await db_session.flush()
+        seat = Seat(
+            room_id=room.id,
+            seat_number="A-08",
+            zone="quiet",
+            position="window",
+            floor=3,
+            price_per_hour=15,
+            status="available",
+            row=1,
+            col=1,
+        )
+        db_session.add(seat)
+        await db_session.flush()
+
+        created_at = datetime(2026, 11, 20, 9, 0, 0)
+        paid = Booking(
+            user_id=str(USER_ID),
+            room_id=room.id,
+            seat_id=seat.id,
+            date=date(2026, 11, 25),
+            start_time=time(10, 0),
+            end_time=time(12, 0),
+            status="completed",
+            points_used=200,
+            points_discount=2,
+            total_price=28,
+            payment_status="paid",
+            created_at=created_at,
+        )
+        cancelled = Booking(
+            user_id=str(USER_ID),
+            room_id=room.id,
+            seat_id=seat.id,
+            date=date(2026, 11, 26),
+            start_time=time(14, 0),
+            end_time=time(16, 0),
+            status="cancelled",
+            points_used=100,
+            points_discount=1,
+            total_price=29,
+            payment_status="paid",
+            cancelled_at=created_at + timedelta(days=1),
+            created_at=created_at,
+        )
+        no_points = Booking(
+            user_id=str(USER_ID),
+            room_id=room.id,
+            seat_id=seat.id,
+            date=date(2026, 11, 27),
+            start_time=time(14, 0),
+            end_time=time(16, 0),
+            status="completed",
+            points_used=0,
+            total_price=30,
+            payment_status="paid",
+            created_at=created_at,
+        )
+        db_session.add_all([paid, cancelled, no_points])
+        await db_session.flush()
+
+        resp = await auth_client.get("/api/v1/checkin/points-records")
+        assert resp.status_code == 200
+        data = resp.json()
+
+        assert data["total"] == 3
+        assert data["total_spent"] == 300
+        items = {item["id"]: item for item in data["items"]}
+
+        deduction = items[f"booking-{paid.id}-deduct"]
+        assert deduction["points"] == -200
+        assert deduction["points_discount"] == 2
+        assert deduction["booking"]["title"] == "静思自习室"
+        assert deduction["booking"]["subtitle"] == "A-08号座 · 11月25日 10:00-12:00"
+
+        refund = items[f"booking-{cancelled.id}-refund"]
+        assert refund["points"] == 100
+        assert refund["booking"]["booking_type"] == "seat"
+
+        filtered = await auth_client.get(
+            "/api/v1/checkin/points-records", params={"type": "refund"}
+        )
+        filtered_data = filtered.json()
+        assert filtered_data["total"] == 1
+        assert filtered_data["items"][0]["points"] == 100
+
+    @pytest.mark.asyncio
+    async def test_pagination(
+        self, auth_client: AsyncClient, db_session: AsyncSession
+    ):
+        await _seed_records(db_session, await _recent_days(5), points=27)
+
+        resp = await auth_client.get(
+            "/api/v1/checkin/points-records", params={"page": 1, "page_size": 3}
+        )
+        data = resp.json()
+        assert len(data["items"]) == 3
+        assert data["total"] == 5
+        assert data["has_more"] is True
+
+        resp2 = await auth_client.get(
+            "/api/v1/checkin/points-records", params={"page": 2, "page_size": 3}
+        )
+        data2 = resp2.json()
+        assert len(data2["items"]) == 2
+        assert data2["has_more"] is False
 
 
 class TestCheckIn:

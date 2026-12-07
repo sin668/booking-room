@@ -10,6 +10,7 @@ from app.schemas.checkin import (
     CheckinActionResponse,
     CheckinSummaryResponse,
     MakeupRequest,
+    PointsRecordsResponse,
 )
 from app.services import checkin_service
 
@@ -28,6 +29,27 @@ async def get_summary(
 ) -> CheckinSummaryResponse:
     year, month_num = map(int, month.split("-"))
     return await checkin_service.get_summary(db, user_id, date(year, month_num, 1))
+
+
+@router.get("/points-records", response_model=PointsRecordsResponse)
+async def get_points_records(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=50),
+    type: str = Query(
+        "all",
+        pattern="^(all|checkin|deduction|refund)$",
+        description="记录类型筛选",
+    ),
+    db: AsyncSession = Depends(get_db),
+    user_id: uuid.UUID = Depends(get_current_user_id),
+) -> PointsRecordsResponse:
+    return await checkin_service.get_points_records(
+        db,
+        user_id,
+        page=page,
+        page_size=page_size,
+        record_type=type,
+    )
 
 
 @router.post("", response_model=CheckinActionResponse)

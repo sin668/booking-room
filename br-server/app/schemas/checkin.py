@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -36,3 +36,38 @@ class CheckinActionResponse(BaseModel):
     restored_dates: list[date] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PointsRecordBooking(BaseModel):
+    id: int
+    booking_type: str
+    title: str
+    subtitle: str
+    booking_date: date | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PointsRecordItem(BaseModel):
+    id: str
+    type: str
+    points: int
+    occurred_at: datetime | None = None
+    checkin_date: date | None = None
+    streak: int | None = None
+    bonus_points: int = 0
+    points_discount: float = 0
+    booking: PointsRecordBooking | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PointsRecordsResponse(BaseModel):
+    balance: int
+    total_earned: int
+    total_spent: int
+    total: int
+    page: int
+    page_size: int
+    has_more: bool
+    items: list[PointsRecordItem]

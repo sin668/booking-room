@@ -11,3 +11,7 @@ export function submitCheckin() {
 export function submitMakeup(dates) {
   return post('/api/v1/checkin/makeup', { dates })
 }
+
+export function getPointsRecords(params) {
+  return get('/api/v1/checkin/points-records', params)
+}

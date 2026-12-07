@@ -35,7 +35,7 @@
           <text class="stat-label">钱包余额</text>
         </view>
         <view class="stat-divider" />
-        <view class="stat-item narrow" @tap="navigateTo('/pages-sub/checkin/index')">
+        <view class="stat-item narrow" @tap="navigateTo('/pages-sub/points/records')">
           <text class="stat-value purple">{{ checkinPoints }}</text>
           <text class="stat-label">积分</text>
         </view>

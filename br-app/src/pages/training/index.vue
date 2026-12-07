@@ -35,13 +35,23 @@
     <!-- 分类 TAB -->
     <view class="tab-bar">
       <view
-        v-for="tab in tabs"
-        :key="tab.key"
-        :class="['tab-item', { 'tab-active': activeTab === tab.key }]"
-        @tap="switchTab(tab.key)"
+        :class="['tab-item', 'tab-room', { 'tab-active': activeTab === 'all' }]"
+        @tap="switchTab('all')"
       >
-        <text class="tab-text">{{ tab.label }}</text>
+        <text class="tab-text">培训室</text>
       </view>
+      <scroll-view class="tab-scroll" scroll-x :show-scrollbar="false">
+        <view class="tab-scroll-inner">
+          <view
+            v-for="tab in categoryTabs"
+            :key="tab.key"
+            :class="['tab-item', 'tab-category', { 'tab-active': activeTab === tab.key }]"
+            @tap="switchTab(tab.key)"
+          >
+            <text class="tab-text">{{ tab.label }}</text>
+          </view>
+        </view>
+      </scroll-view>
     </view>
 
     <!-- 内容区域 -->
@@ -396,12 +406,14 @@ function clearSearch() {
   }
 }
 
-const tabs = [
-  { key: 'all', label: '培训室' },
+const categoryTabs = [
   { key: 'primaryschool', label: '小学辅导' },
   { key: 'middleschool', label: '中学辅导' },
   { key: 'civil_service', label: '公考备考' },
   { key: 'skills', label: '技能提升' },
+  { key: 'postgraduate', label: '考研辅导' },
+  { key: 'language', label: '语言培训' },
+  { key: 'professional', label: '职业资格' },
 ]
 
 function switchTab(key) {
@@ -600,12 +612,16 @@ async function fetchTrainingRooms(reset = false) {
   }
 }
 
+let courseRequestId = 0
+
 async function fetchCourses(reset = false) {
-  if (loading.value) return
+  if (!reset && loading.value) return
   if (reset) {
+    courseRequestId++
     coursePage.value = 1
     courses.value = []
   }
+  const requestId = courseRequestId
   loading.value = true
   try {
     const params = {
@@ -621,13 +637,14 @@ async function fetchCourses(reset = false) {
       params.keyword = kw
     }
     const data = await getTrainingCourses(params)
+    if (requestId !== courseRequestId) return
     courses.value = reset ? data.items : courses.value.concat(data.items)
     courseTotal.value = data.total || 0
     if (!reset) coursePage.value++
   } catch {
-    if (reset) courses.value = []
+    if (requestId === courseRequestId && reset) courses.value = []
   } finally {
-    loading.value = false
+    if (requestId === courseRequestId) loading.value = false
   }
 }
 
@@ -813,17 +830,48 @@ onReachBottom(() => {
   right: 0;
   z-index: 80;
   display: flex;
+  align-items: stretch;
   background: $surface;
   border-bottom: 1rpx solid $border-soft;
 }
 
 .tab-item {
-  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24rpx 0;
   position: relative;
+}
+
+.tab-room {
+  flex-shrink: 0;
+  padding: 24rpx 28rpx 24rpx 32rpx;
+}
+
+.tab-room::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 24rpx;
+  bottom: 24rpx;
+  width: 1rpx;
+  background: $border-soft;
+}
+
+.tab-scroll {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.tab-scroll-inner {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.tab-category {
+  flex-shrink: 0;
+  padding: 24rpx 22rpx;
 }
 
 .tab-text {

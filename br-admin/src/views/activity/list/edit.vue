@@ -49,14 +49,14 @@
                   :rows="3"
                 />
               </n-form-item-gi>
-              <n-form-item-gi label="参与人数" path="participant_count" :show-feedback="false">
+              <n-form-item-gi label="参与人数" path="participant_count">
                 <n-input-number
                   v-model:value="formValues.participant_count"
                   :min="0"
                   style="width: 100%"
                 />
               </n-form-item-gi>
-              <n-form-item-gi label="排序值" path="sort_order" :show-feedback="false">
+              <n-form-item-gi label="排序值" path="sort_order">
                 <n-input-number v-model:value="formValues.sort_order" style="width: 100%" />
               </n-form-item-gi>
               <n-form-item-gi label="活动条件" path="condition_type">
@@ -137,6 +137,7 @@
               @ready="handleEditorReady"
             />
           </div>
+          <n-text depth="3" class="text-xs block mt-2">点击编辑器内的图片可设置宽高，小程序端会按宽度等比缩放</n-text>
         </n-card>
 
         <!-- 关联卡券 -->
@@ -168,11 +169,43 @@
         </n-card>
       </div>
     </n-spin>
+
+    <n-modal
+      v-model:show="imageSizeModalVisible"
+      preset="card"
+      title="设置图片尺寸"
+      style="width: 360px"
+    >
+      <n-form label-placement="top">
+        <n-form-item label="宽度（px）" :show-feedback="false">
+          <n-input-number
+            v-model:value="imageSizeDraft.width"
+            :min="1"
+            :precision="0"
+            style="width: 100%"
+          />
+        </n-form-item>
+        <n-form-item label="高度（px）" :show-feedback="false">
+          <n-input-number
+            v-model:value="imageSizeDraft.height"
+            :min="1"
+            :precision="0"
+            style="width: 100%"
+          />
+        </n-form-item>
+      </n-form>
+      <template #footer>
+        <div class="flex justify-end gap-2">
+          <n-button @click="clearEditorImageSize">清除尺寸</n-button>
+          <n-button type="primary" @click="applyEditorImageSize">确定</n-button>
+        </div>
+      </template>
+    </n-modal>
   </n-flex>
 </template>
 
 <script lang="ts" setup>
-  import { computed, onMounted, reactive, ref } from 'vue';
+  import { computed, nextTick, onMounted, reactive, ref } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
   import type { FormInst, FormRules, UploadFileInfo } from 'naive-ui';
   import { QuillEditor } from '@vueup/vue-quill';
@@ -312,6 +345,8 @@
       formValues.condition_type = detail.condition_type ?? 'none';
       formValues.condition_value = detail.condition_value ?? null;
       formValues.activity_coupons = cloneActivityCoupons(detail.activity_coupons || []);
+      await nextTick();
+      syncEditorContent(formValues.content_html);
     } catch (error) {
       window['$message']?.error(getReadableError(error, '活动详情加载失败，请稍后重试'));
     } finally {
@@ -399,13 +434,19 @@
 
   type QuillLike = {
     root: HTMLElement;
+    clipboard: { convert: (html: string) => unknown };
     getModule: (name: string) => { addHandler: (name: string, handler: () => void) => void } | null;
     getSelection: (focus?: boolean) => { index: number; length: number } | null;
     insertEmbed: (index: number, type: string, value: string, source?: string) => void;
+    setContents: (delta: unknown, source?: string) => void;
     setSelection: (index: number, length?: number) => void;
   };
 
   let quillEditor: QuillLike | null = null;
+
+  const imageSizeModalVisible = ref(false);
+  const imageSizeDraft = reactive({ width: 1, height: 1 });
+  let activeEditorImage: HTMLImageElement | null = null;
 
   function handleEditorReady(editor: unknown) {
     const candidate = (editor as { getQuill?: () => QuillLike } | null)?.getQuill?.() ?? editor;
@@ -415,6 +456,75 @@
     instance.getModule('toolbar')?.addHandler('image', () => selectEditorImage());
     instance.root.addEventListener('paste', handleEditorPaste);
     instance.root.addEventListener('drop', handleEditorDrop, true);
+    instance.root.addEventListener('click', handleEditorImageClick);
+  }
+
+  // Quill 的 content 直接写入 DOM 时不会同步内部 Delta，编辑已有内容会丢失格式操作。
+  function syncEditorContent(html: string) {
+    if (!quillEditor) return;
+    const delta = quillEditor.clipboard.convert(html || '');
+    quillEditor.setContents(delta, 'silent');
+    restoreEditorImageSizes(html || '');
+  }
+
+  // Quill 的图片 embed 不保存宽高，重新加载时按顺序从 HTML 恢复尺寸。
+  function restoreEditorImageSizes(html: string) {
+    if (!quillEditor) return;
+    const sourceImages = Array.from(
+      new DOMParser().parseFromString(html, 'text/html').querySelectorAll('img[src]')
+    );
+    const editorImages = Array.from(quillEditor.root.querySelectorAll('img'));
+    editorImages.forEach((image, index) => {
+      const source = sourceImages[index];
+      if (!source) return;
+      const width = source.getAttribute('width');
+      const height = source.getAttribute('height');
+      const style = source.getAttribute('style');
+      if (width) image.setAttribute('width', width);
+      if (height) image.setAttribute('height', height);
+      if (style) image.setAttribute('style', style);
+    });
+  }
+
+  function getEditorHtml(): string | null {
+    if (!quillEditor) return null;
+    const root = quillEditor.root;
+    if (!(root.textContent || '').trim() && !root.querySelector('img')) {
+      return '';
+    }
+    return root.innerHTML;
+  }
+
+  function handleEditorImageClick(event: MouseEvent) {
+    const target = event.target as HTMLElement | null;
+    if (!target || target.tagName !== 'IMG' || !quillEditor?.root.contains(target)) return;
+    const image = target as HTMLImageElement;
+    activeEditorImage = image;
+    imageSizeDraft.width = Math.round(image.getBoundingClientRect().width) || 1;
+    imageSizeDraft.height = Math.round(image.getBoundingClientRect().height) || 1;
+    imageSizeModalVisible.value = true;
+  }
+
+  function applyEditorImageSize() {
+    if (!activeEditorImage) return;
+    const { width, height } = imageSizeDraft;
+    activeEditorImage.setAttribute('width', String(width));
+    activeEditorImage.setAttribute('height', String(height));
+    activeEditorImage.style.width = `${width}px`;
+    activeEditorImage.style.height = `${height}px`;
+    imageSizeModalVisible.value = false;
+    activeEditorImage = null;
+  }
+
+  function clearEditorImageSize() {
+    if (activeEditorImage) {
+      activeEditorImage.removeAttribute('width');
+      activeEditorImage.removeAttribute('height');
+      activeEditorImage.style.width = '';
+      activeEditorImage.style.height = '';
+    }
+    imageSizeModalVisible.value = false;
+    activeEditorImage = null;
   }
 
   function selectEditorImage() {
@@ -486,6 +596,10 @@
     let saved = false;
     try {
       const payload = normalizeActivityPayload(formValues);
+      const editorHtml = getEditorHtml();
+      if (editorHtml !== null) {
+        payload.content_html = editorHtml;
+      }
       if (activityId.value) {
         await updateActivity(activityId.value, payload);
         window['$message']?.success('活动更新成功');

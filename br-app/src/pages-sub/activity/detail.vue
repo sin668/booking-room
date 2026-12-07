@@ -30,7 +30,7 @@
 
         <view v-if="hasContent" class="content-section">
           <text class="section-title">活动介绍</text>
-          <rich-text class="rich-content" :nodes="activity.content_html" />
+          <rich-text class="rich-content" :nodes="richContentHtml" />
         </view>
 
         <view v-if="activityCoupons.length > 0" class="coupon-section">
@@ -130,6 +130,22 @@ export default {
 
     hasContent() {
       return !!String(this.activity.content_html || '').trim()
+    },
+
+    richContentHtml() {
+      const html = String(this.activity.content_html || '')
+      if (!html) return ''
+      return html.replace(/<img\b[^>]*>/gi, (tag) => {
+        if (!/\bsrc\s*=/i.test(tag)) return ''
+        if (/\bstyle\s*=\s*(['"])[^'"]*\1/i.test(tag)) {
+          return tag.replace(
+            /\bstyle\s*=\s*(['"])([^'"]*)\1/i,
+            (_match, _quote, style) =>
+              `style="${style.trim().replace(/;$/, '')};max-width:100%;height:auto"`
+          )
+        }
+        return tag.replace(/\s*\/?>$/, ' style="max-width:100%;height:auto">')
+      })
     },
 
     participantCount() {

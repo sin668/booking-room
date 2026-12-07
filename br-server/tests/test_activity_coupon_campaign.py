@@ -98,6 +98,27 @@ class TestRichTextSanitizer:
         assert activity_service.sanitize_activity_content(None) == ""
         assert activity_service.sanitize_activity_content("   ") == ""
 
+    def test_clean_rich_text_keeps_image_dimensions_and_color(self):
+        html = (
+            '<p><span style="color: rgb(230, 0, 0);">完成连续打卡15天可领取满减券。</span></p>'
+            '<p><img src="https://example.com/a.png" width="300" height="150"'
+            ' style="max-width: 100%; height: auto;"></p>'
+        )
+
+        cleaned = activity_service.sanitize_activity_content(html)
+
+        assert 'style="color: rgb(230, 0, 0);"' in cleaned
+        assert 'width="300"' in cleaned
+        assert 'height="150"' in cleaned
+        assert 'style="max-width: 100%; height: auto;"' in cleaned
+
+    def test_clean_rich_text_drops_image_without_src(self):
+        cleaned = activity_service.sanitize_activity_content(
+            '<p><img><img src="javascript:alert(1)"><img src="https://example.com/a.png"></p>'
+        )
+
+        assert cleaned == '<p><img src="https://example.com/a.png"></p>'
+
 
 class TestActivityCouponService:
     @pytest.mark.asyncio

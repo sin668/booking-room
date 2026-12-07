@@ -75,7 +75,7 @@ class _RichTextSanitizer(HTMLParser):
     }
     allowed_attrs = {
         "a": {"href", "title", "target", "rel"},
-        "img": {"src", "alt", "title"},
+        "img": {"src", "alt", "title", "width", "height", "style"},
         "span": {"style"},
         "div": {"style"},
         "p": {"style"},
@@ -94,6 +94,11 @@ class _RichTextSanitizer(HTMLParser):
             self.skip_depth += 1
             return
         if self.skip_depth or tag not in self.allowed_tags:
+            return
+        if tag == "img" and not any(
+            (raw_name or "").lower() == "src" and self._is_safe_url(raw_value or "")
+            for raw_name, raw_value in attrs
+        ):
             return
 
         clean_attrs: list[str] = []

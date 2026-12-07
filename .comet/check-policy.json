@@ -3,18 +3,21 @@
   "argv": [
     "/bin/sh",
     "-c",
-    "export PATH=\"/Users/linhuanbin/.reflex/.nvm/versions/node/v22.22.0/bin:$PATH\" && export PYTHONDONTWRITEBYTECODE=1 && cd br-server && .venv/bin/python -m pytest tests/test_activity_coupon_campaign.py -q -p no:cacheprovider && cd ../br-admin && pnpm build && cd ../br-app && npm run build:mp-weixin"
+    "export PATH=\"/Users/linhuanbin/.reflex/.nvm/versions/node/v22.22.0/bin:$PATH\" && export PYTHONDONTWRITEBYTECODE=1 && cd br-server && .venv/bin/python -m pytest tests/test_points_deduction.py tests/test_api_booking.py tests/test_api_course_booking.py tests/test_booking_model.py tests/test_course_booking_service.py tests/test_booking_payment_service.py -q -p no:cacheprovider && cd ../br-app && npm run build:mp-weixin"
   ],
   "cwd": ".",
   "files": [
     "br-server/app",
-    "br-server/tests/test_activity_coupon_campaign.py",
-    "br-server/alembic/versions/2026_12_07_1000-u6v1w3x4y5z6_add_condition_fields_to_activities.py",
-    "br-admin/src/api/activity",
-    "br-admin/src/views/activity",
-    "br-app/src/pages-sub/activity",
-    "docs/api.md",
-    "openspec/changes/activity-conditions-richtext"
+    "br-server/tests/test_points_deduction.py",
+    "br-server/tests/test_api_booking.py",
+    "br-server/tests/test_api_course_booking.py",
+    "br-server/tests/test_booking_model.py",
+    "br-server/tests/test_course_booking_service.py",
+    "br-server/tests/test_booking_payment_service.py",
+    "br-server/alembic/versions/2026_12_07_1200-v7w2x4y5z6a7_add_points_fields_to_bookings.py",
+    "br-app/src/pages/booking/confirm.vue",
+    "br-app/src/pages/training/course-booking.vue",
+    "openspec/changes/booking-points-deduction"
   ],
   "env": ["PATH", "PYTHONDONTWRITEBYTECODE", "HOME"],
   "git": "none",

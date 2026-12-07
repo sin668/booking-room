@@ -3,6 +3,7 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from httpx import AsyncClient
@@ -11,11 +12,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user_id, get_optional_current_user_id
 from app.models.activity import Activity, ActivityCoupon
+from app.models.checkin import CheckinRecord
 from app.models.coupon import Coupon, UserCoupon
-from app.services import activity_service
+from app.services import activity_condition_service, activity_service, study_record_service
 
 USER_ID = uuid.UUID("11111111-1111-1111-1111-111111111111")
 NOW = datetime(2026, 6, 6, 10, 0, 0)
+
+
+@pytest.fixture(autouse=True)
+def _freeze_activity_now(monkeypatch):
+    monkeypatch.setattr(activity_service, "_now", lambda: NOW)
 
 
 def _coupon(**overrides) -> Coupon:
@@ -355,3 +362,156 @@ class TestActivityCouponAPI:
         resp = await client.post(f"/api/v1/activities/{activity.id}/coupons/{activity_coupon.id}/claim")
 
         assert resp.status_code == 401
+
+
+class TestActivityConditions:
+    @pytest.fixture
+    async def auth_client(self, client: AsyncClient):
+        app = client._transport.app
+        app.dependency_overrides[get_current_user_id] = lambda: USER_ID
+        app.dependency_overrides[get_optional_current_user_id] = lambda: USER_ID
+        yield client
+        app.dependency_overrides.clear()
+
+    @pytest.mark.asyncio
+    async def test_admin_create_activity_with_condition(self, client: AsyncClient, db_session: AsyncSession):
+        coupon = _coupon()
+        db_session.add(coupon)
+        await db_session.flush()
+
+        resp = await client.post(
+            "/api/v1/admin/activities",
+            json={
+                "title": "打卡活动",
+                "condition_type": "consecutive_checkin",
+                "condition_value": 15,
+                "activity_coupons": [
+                    {
+                        "coupon_id": coupon.id,
+                        "total_quantity": 5,
+                        "per_user_limit": 1,
+                        "claim_starts_at": NOW.isoformat(),
+                        "claim_ends_at": (NOW + timedelta(days=1)).isoformat(),
+                    }
+                ],
+            },
+        )
+
+        assert resp.status_code == 201
+        data = resp.json()
+        assert data["condition_type"] == "consecutive_checkin"
+        assert data["condition_value"] == 15
+
+    @pytest.mark.asyncio
+    async def test_admin_create_condition_without_value_returns_422(self, client: AsyncClient):
+        resp = await client.post(
+            "/api/v1/admin/activities",
+            json={"title": "缺数值活动", "condition_type": "total_checkin"},
+        )
+
+        assert resp.status_code == 422
+        assert "请填写活动条件数值" in resp.json()["detail"]
+
+    @pytest.mark.asyncio
+    async def test_admin_create_condition_with_zero_value_returns_422(self, client: AsyncClient):
+        resp = await client.post(
+            "/api/v1/admin/activities",
+            json={"title": "零数值活动", "condition_type": "total_checkin", "condition_value": 0},
+        )
+
+        assert resp.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_update_condition_to_none_clears_value(self, db_session: AsyncSession):
+        activity = Activity(
+            title="待改活动",
+            is_active=False,
+            condition_type="total_checkin",
+            condition_value=3,
+        )
+        db_session.add(activity)
+        await db_session.flush()
+
+        await activity_service.update_activity(db_session, activity, {"condition_type": "none"})
+
+        assert activity.condition_type == "none"
+        assert activity.condition_value is None
+
+    @pytest.mark.asyncio
+    async def test_detail_and_claim_blocked_when_condition_unmet(
+        self, auth_client: AsyncClient, db_session: AsyncSession
+    ):
+        activity, _, activity_coupon = await _seed_activity_coupon(db_session)
+        activity.condition_type = "consecutive_checkin"
+        activity.condition_value = 15
+        await db_session.flush()
+
+        resp = await auth_client.get(f"/api/v1/activities/{activity.id}/")
+
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["condition_type"] == "consecutive_checkin"
+        assert data["condition_value"] == 15
+        assert data["condition_progress"] == 0
+        assert data["condition_met"] is False
+        coupon_item = data["activity_coupons"][0]
+        assert coupon_item["is_claimable"] is False
+        assert coupon_item["claim_status"] == "available"
+
+        claim = await auth_client.post(
+            f"/api/v1/activities/{activity.id}/coupons/{activity_coupon.id}/claim"
+        )
+
+        assert claim.status_code == 409
+        assert "您未完成连续打卡15天" in claim.json()["detail"]
+        assert activity_coupon.claimed_quantity == 0
+
+    @pytest.mark.asyncio
+    async def test_detail_and_claim_allowed_when_condition_met(
+        self, auth_client: AsyncClient, db_session: AsyncSession
+    ):
+        activity, _, activity_coupon = await _seed_activity_coupon(db_session)
+        activity.condition_type = "consecutive_checkin"
+        activity.condition_value = 2
+        today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
+        db_session.add_all(
+            [
+                CheckinRecord(user_id=USER_ID, checkin_date=today, source="daily"),
+                CheckinRecord(user_id=USER_ID, checkin_date=today - timedelta(days=1), source="daily"),
+            ]
+        )
+        await db_session.flush()
+
+        resp = await auth_client.get(f"/api/v1/activities/{activity.id}/")
+
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["condition_progress"] == 2
+        assert data["condition_met"] is True
+        assert data["activity_coupons"][0]["is_claimable"] is True
+
+        claim = await auth_client.post(
+            f"/api/v1/activities/{activity.id}/coupons/{activity_coupon.id}/claim"
+        )
+
+        assert claim.status_code == 201
+
+    @pytest.mark.asyncio
+    async def test_study_hours_condition_uses_study_metrics(
+        self, db_session: AsyncSession, monkeypatch
+    ):
+        activity, _, _ = await _seed_activity_coupon(db_session)
+        activity.condition_type = "total_study_hours"
+        activity.condition_value = 10
+        await db_session.flush()
+
+        async def fake_metrics(db, user_id):
+            return 3, 12.5
+
+        monkeypatch.setattr(study_record_service, "get_condition_metrics", fake_metrics)
+
+        evaluation = await activity_condition_service.evaluate_condition(db_session, activity, USER_ID)
+
+        assert evaluation is not None
+        assert evaluation.met is True
+        assert evaluation.progress == 12.5

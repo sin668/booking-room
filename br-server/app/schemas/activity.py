@@ -7,6 +7,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.schemas.upload import UploadResponse
 
 
+ActivityConditionType = Literal[
+    "none",
+    "consecutive_checkin",
+    "total_checkin",
+    "consecutive_study_days",
+    "total_study_hours",
+]
+
+
 class ActivityResponse(BaseModel):
     id: int
     title: str
@@ -99,6 +108,8 @@ class ActivityCreate(BaseModel):
     participant_count: int = Field(default=0, ge=0, description="参与人数")
     sort_order: int = Field(default=0, description="排序值")
     is_active: bool = Field(default=True, description="是否上架")
+    condition_type: ActivityConditionType = Field(default="none", description="活动条件类型")
+    condition_value: int | None = Field(None, ge=1, description="活动条件数值")
     activity_coupons: list[ActivityCouponInput] = Field(default_factory=list, description="活动卡券配置")
 
 
@@ -110,6 +121,8 @@ class ActivityUpdate(BaseModel):
     participant_count: int | None = Field(None, ge=0)
     sort_order: int | None = None
     is_active: bool | None = None
+    condition_type: ActivityConditionType | None = None
+    condition_value: int | None = Field(None, ge=1)
     activity_coupons: list[ActivityCouponInput] | None = None
 
 
@@ -122,6 +135,8 @@ class ActivityAdminResponse(BaseModel):
     participant_count: int
     sort_order: int
     is_active: bool
+    condition_type: str = "none"
+    condition_value: int | None = None
     created_at: datetime
     updated_at: datetime
     activity_coupons: list[ActivityCouponAdminResponse] = Field(default_factory=list)
@@ -145,6 +160,10 @@ class ActivityStatusUpdate(BaseModel):
 
 class ActivityDetailResponse(ActivityResponse):
     is_active: bool
+    condition_type: str = "none"
+    condition_value: int | None = None
+    condition_progress: int | float | None = None
+    condition_met: bool | None = None
     activity_coupons: list[ActivityCouponPublicResponse] = Field(default_factory=list)
 
 

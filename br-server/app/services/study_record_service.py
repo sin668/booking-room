@@ -326,6 +326,17 @@ async def _collect_items(
     return studied_items, upcoming_items
 
 
+async def get_condition_metrics(
+    db: AsyncSession, user_id: uuid.UUID
+) -> tuple[int, float]:
+    """活动条件口径：历史最长连续学习天数与累计学习总时长（小时）。"""
+    await _sync_user_booking_completions(db, user_id)
+    studied_items, _ = await _collect_items(db, user_id)
+    studied_dates = [item.date for item in studied_items if item.status == "completed"]
+    total_hours = round(sum(item.hours for item in studied_items), 2)
+    return _calculate_streak_days(studied_dates), total_hours
+
+
 async def get_monthly_summary(
     db: AsyncSession, user_id: uuid.UUID, month: date
 ) -> StudyRecordSummaryResponse:

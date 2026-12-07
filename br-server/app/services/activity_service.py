@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import Activity, ActivityCoupon
 from app.models.coupon import Coupon, UserCoupon
+from app.services import activity_condition_service
 from app.services.data_scope import readonly_creators, scope_condition
 from app.services.notification_service import NotificationService
 from app.schemas.activity import (
@@ -203,6 +204,21 @@ def _admin_coupon_to_response(activity_coupon: ActivityCoupon, coupon: Coupon | 
     )
 
 
+def _validate_and_normalize_condition(
+    condition_type: str | None, condition_value: int | None
+) -> tuple[str, int | None]:
+    normalized_type = condition_type or "none"
+    if normalized_type not in activity_condition_service.CONDITION_TYPES:
+        raise ActivityCouponError("活动条件类型无效")
+    if normalized_type == "none":
+        return normalized_type, None
+    if condition_value is None:
+        raise ActivityCouponError("请填写活动条件数值")
+    if condition_value < 1:
+        raise ActivityCouponError("活动条件数值必须大于 0")
+    return normalized_type, condition_value
+
+
 def _activity_to_admin_response(
     activity: Activity,
     activity_coupon_rows: list[tuple[ActivityCoupon, Coupon]] | None = None,
@@ -219,6 +235,8 @@ def _activity_to_admin_response(
         participant_count=activity.participant_count,
         sort_order=activity.sort_order,
         is_active=activity.is_active,
+        condition_type=activity.condition_type or "none",
+        condition_value=activity.condition_value,
         created_at=activity.created_at,
         updated_at=activity.updated_at,
         activity_coupons=activity_coupons,
@@ -409,6 +427,11 @@ async def get_activity_by_id(db: AsyncSession, activity_id: int) -> Activity | N
 async def create_activity(db: AsyncSession, data: dict, created_by=None) -> ActivityAdminResponse:
     """Create a new activity."""
     activity_coupons = data.pop("activity_coupons", [])
+    condition_type, condition_value = _validate_and_normalize_condition(
+        data.get("condition_type"), data.get("condition_value")
+    )
+    data["condition_type"] = condition_type
+    data["condition_value"] = condition_value
     data["content_html"] = sanitize_activity_content(data.get("content_html"))
     activity = Activity(**data, created_by=created_by)
     db.add(activity)
@@ -430,6 +453,11 @@ async def update_activity(db: AsyncSession, activity: Activity, data: dict) -> A
     for key, value in data.items():
         if value is not None:
             setattr(activity, key, value)
+    condition_type, condition_value = _validate_and_normalize_condition(
+        activity.condition_type, activity.condition_value
+    )
+    activity.condition_type = condition_type
+    activity.condition_value = condition_value
     if activity_coupons is not None:
         await _replace_activity_coupons(db, activity, activity_coupons)
     if activity.is_active:
@@ -557,6 +585,10 @@ async def get_activity_detail(
         await _activity_coupon_to_public_response(db, activity, activity_coupon, coupon, user_id)
         for activity_coupon, coupon in rows
     ]
+    evaluation = await activity_condition_service.evaluate_condition(db, activity, user_id)
+    if evaluation is not None and not evaluation.met:
+        for coupon in coupons:
+            coupon.is_claimable = False
     return ActivityDetailResponse(
         id=activity.id,
         title=activity.title,
@@ -566,6 +598,10 @@ async def get_activity_detail(
         participant_count=activity.participant_count,
         is_active=activity.is_active,
         activity_coupons=coupons,
+        condition_type=activity.condition_type or "none",
+        condition_value=activity.condition_value,
+        condition_progress=evaluation.progress if evaluation else None,
+        condition_met=evaluation.met if evaluation else None,
     )
 
 
@@ -601,6 +637,13 @@ async def claim_activity_coupon(
         raise ActivityCouponClaimError("活动卡券库存不足")
     if status == "limit_reached":
         raise ActivityCouponClaimError("已达到领取上限")
+
+    evaluation = await activity_condition_service.evaluate_condition(db, activity, user_id)
+    if evaluation is not None and not evaluation.met:
+        label = activity_condition_service.condition_label(
+            activity.condition_type, activity.condition_value or 0
+        )
+        raise ActivityCouponClaimError(f"您未完成{label}")
 
     user_coupon = UserCoupon(
         user_id=str(user_id),

@@ -59,6 +59,15 @@ def _calculate_streak(signed_dates: set[date], today: date) -> int:
     return streak
 
 
+async def get_condition_metrics(
+    db: AsyncSession, user_id: uuid.UUID, today: date | None = None
+) -> tuple[int, int]:
+    """活动条件口径：当前连续签到天数与历史累计签到天数。"""
+    today = today or _today()
+    signed_dates = await _get_signed_dates(db, user_id)
+    return _calculate_streak(signed_dates, today), len(signed_dates)
+
+
 def _is_missed(
     day: date, signed_dates: set[date], first_date: date | None, today: date
 ) -> bool:

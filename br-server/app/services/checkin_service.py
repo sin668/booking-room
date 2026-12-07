@@ -428,7 +428,9 @@ async def get_points_records(
     events.extend(await _build_booking_point_events(db, user_id))
 
     total_earned = sum(item.points for item in events if item.type == "checkin")
-    total_spent = sum(-item.points for item in events if item.type == "deduction")
+    total_deducted = sum(-item.points for item in events if item.type == "deduction")
+    total_refunded = sum(item.points for item in events if item.type == "refund")
+    total_spent = max(total_deducted - total_refunded, 0)
 
     if record_type != "all":
         events = [item for item in events if item.type == record_type]

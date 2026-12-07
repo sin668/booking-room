@@ -281,7 +281,8 @@ class TestPointsRecords:
         data = resp.json()
 
         assert data["total"] == 3
-        assert data["total_spent"] == 300
+        # 取消订单退还的 100 积分应从累计抵扣中扣除，仅保留已完成订单的 200
+        assert data["total_spent"] == 200
         items = {item["id"]: item for item in data["items"]}
 
         deduction = items[f"booking-{paid.id}-deduct"]

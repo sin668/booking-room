@@ -9,39 +9,56 @@
       @scrolltolower="loadMore"
     >
       <view class="hero">
-        <view class="hero-orb orb-large" />
-        <view class="hero-orb orb-small" />
+        <view class="hero-glow" />
 
         <view class="hero-head">
           <view class="hero-main">
-            <text class="hero-label">当前积分</text>
+            <view class="hero-eyebrow">
+              <view class="icon icon-star hero-eyebrow-icon" />
+              <text class="hero-label">积分账户</text>
+            </view>
             <view v-if="heroLoading" class="hero-skeleton" />
             <view v-if="!heroLoading" class="hero-value-row">
               <text class="hero-value">{{ balance }}</text>
               <text class="hero-unit">积分</text>
             </view>
+            <view v-if="!heroLoading && balance >= 100" class="hero-convert">
+              <text class="hero-convert-text">可抵扣 {{ deductValueText }}</text>
+            </view>
             <text v-if="heroError" class="hero-error">积分加载失败，下拉刷新重试</text>
           </view>
-          <view class="hero-badge">
-            <view class="icon icon-star hero-badge-icon" />
+          <view class="hero-medal">
+            <view class="hero-medal-inner">
+              <view class="icon icon-star hero-medal-icon" />
+            </view>
           </view>
         </view>
 
-        <view class="hero-stats">
-          <view class="hero-stat">
-            <text class="hero-stat-value">{{ totalEarned }}</text>
-            <text class="hero-stat-label">累计签到获得</text>
+        <view class="hero-flow">
+          <view class="hero-flow-head">
+            <text class="hero-flow-title">积分轨迹</text>
+            <text class="hero-flow-rate">100 积分 = ¥1</text>
           </view>
-          <view class="hero-divider" />
-          <view class="hero-stat">
-            <text class="hero-stat-value spend">{{ totalSpent }}</text>
-            <text class="hero-stat-label">累计抵扣使用</text>
+          <view class="hero-flow-track">
+            <view class="hero-flow-earned" :style="{ width: earnedPercent + '%' }" />
+            <view class="hero-flow-spent" :style="{ width: spentPercent + '%' }" />
           </view>
-        </view>
-
-        <view class="hero-tip">
-          <view class="icon icon-gift hero-tip-icon" />
-          <text class="hero-tip-text">每日签到赚积分，下单可按 100 积分 = 1 元抵扣</text>
+          <view class="hero-stats">
+            <view class="hero-stat">
+              <view class="hero-stat-dot earned" />
+              <view class="hero-stat-main">
+                <text class="hero-stat-label">累计签到获得</text>
+                <text class="hero-stat-value">{{ totalEarned }}</text>
+              </view>
+            </view>
+            <view class="hero-stat">
+              <view class="hero-stat-dot spent" />
+              <view class="hero-stat-main">
+                <text class="hero-stat-label">累计抵扣使用</text>
+                <text class="hero-stat-value">{{ totalSpent }}</text>
+              </view>
+            </view>
+          </view>
         </view>
       </view>
 
@@ -199,6 +216,20 @@ export default {
       })
       return groups
     },
+
+    deductValueText() {
+      return `¥${formatMoney(Math.floor(this.balance / 100))}`
+    },
+
+    earnedPercent() {
+      const total = this.totalEarned + this.totalSpent
+      return total > 0 ? Math.round((this.totalEarned / total) * 100) : 0
+    },
+
+    spentPercent() {
+      const total = this.totalEarned + this.totalSpent
+      return total > 0 ? 100 - Math.round((this.totalEarned / total) * 100) : 0
+    },
   },
 
   onLoad() {
@@ -349,33 +380,28 @@ export default {
 .hero {
   position: relative;
   margin: 32rpx 32rpx 0;
-  padding: 40rpx 36rpx 32rpx;
+  padding: 36rpx 36rpx 30rpx;
   border-radius: $radius-xl;
-  background: linear-gradient(135deg, $primary 0%, $purple 100%);
-  box-shadow: $shadow-float;
+  background: linear-gradient(158deg, #2b251d 0%, #1b1814 52%, #141110 100%);
+  border: 1rpx solid rgba(234, 179, 8, 0.22);
+  box-shadow: 0 24rpx 56rpx rgba(28, 25, 23, 0.28);
   overflow: hidden;
 }
 
-.hero-orb {
+.hero-glow {
   position: absolute;
+  width: 440rpx;
+  height: 440rpx;
+  top: -210rpx;
+  right: -150rpx;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
+  background: linear-gradient(
+    150deg,
+    rgba(250, 204, 21, 0.28) 0%,
+    rgba(202, 138, 4, 0.08) 52%,
+    rgba(20, 17, 16, 0) 72%
+  );
   pointer-events: none;
-}
-
-.orb-large {
-  width: 280rpx;
-  height: 280rpx;
-  top: -120rpx;
-  right: -80rpx;
-}
-
-.orb-small {
-  width: 140rpx;
-  height: 140rpx;
-  bottom: -50rpx;
-  left: -30rpx;
-  background: rgba(255, 255, 255, 0.08);
 }
 
 .hero-head {
@@ -391,127 +417,206 @@ export default {
   min-width: 0;
 }
 
+.hero-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.hero-eyebrow-icon {
+  font-size: 24rpx;
+  color: #eab308;
+}
+
 .hero-label {
   font-size: 24rpx;
   line-height: 34rpx;
-  color: rgba(255, 255, 255, 0.72);
+  letter-spacing: 2rpx;
+  color: rgba(250, 247, 240, 0.6);
 }
 
 .hero-skeleton {
   width: 240rpx;
   height: 72rpx;
-  margin-top: 12rpx;
+  margin-top: 14rpx;
   border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(250, 247, 240, 0.14);
 }
 
 .hero-value-row {
-  margin-top: 6rpx;
+  margin-top: 8rpx;
   display: flex;
   align-items: baseline;
   gap: 12rpx;
 }
 
 .hero-value {
-  font-size: 72rpx;
-  line-height: 88rpx;
-  font-weight: 700;
-  color: $white;
+  font-size: 84rpx;
+  line-height: 92rpx;
+  font-weight: 800;
+  letter-spacing: -2rpx;
+  color: #faf7f0;
 }
 
 .hero-unit {
-  font-size: 24rpx;
+  font-size: 26rpx;
   line-height: 34rpx;
-  color: rgba(255, 255, 255, 0.72);
+  color: #e8c766;
+}
+
+.hero-convert {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 16rpx;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: rgba(234, 179, 8, 0.12);
+  border: 1rpx solid rgba(234, 179, 8, 0.26);
+}
+
+.hero-convert-text {
+  font-size: 22rpx;
+  line-height: 30rpx;
+  font-weight: 600;
+  color: #f3d27a;
 }
 
 .hero-error {
   display: block;
-  margin-top: 10rpx;
+  margin-top: 12rpx;
   font-size: 22rpx;
   line-height: 30rpx;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(250, 247, 240, 0.7);
 }
 
-.hero-badge {
+.hero-medal {
   flex-shrink: 0;
-  width: 84rpx;
-  height: 84rpx;
+  width: 100rpx;
+  height: 100rpx;
+  padding: 5rpx;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.16);
+  background: linear-gradient(140deg, #fde68a 0%, #eab308 48%, #a16207 100%);
+  box-shadow: 0 10rpx 24rpx rgba(202, 138, 4, 0.32);
+}
+
+.hero-medal-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2rpx solid rgba(253, 230, 138, 0.32);
+  background: #1b1814;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.hero-badge-icon {
-  font-size: 40rpx;
-  color: $white;
+.hero-medal-icon {
+  font-size: 42rpx;
+  color: #facc15;
+}
+
+.hero-flow {
+  position: relative;
+  margin-top: 34rpx;
+}
+
+.hero-flow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hero-flow-title {
+  font-size: 22rpx;
+  line-height: 30rpx;
+  letter-spacing: 2rpx;
+  color: rgba(250, 247, 240, 0.48);
+}
+
+.hero-flow-rate {
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: rgba(234, 179, 8, 0.1);
+  font-size: 20rpx;
+  line-height: 28rpx;
+  color: #e8c766;
+}
+
+.hero-flow-track {
+  margin-top: 16rpx;
+  height: 10rpx;
+  border-radius: 999rpx;
+  background: rgba(250, 247, 240, 0.08);
+  display: flex;
+  overflow: hidden;
+}
+
+.hero-flow-earned {
+  height: 100%;
+  background: linear-gradient(90deg, #facc15 0%, #eab308 100%);
+  transition: width 0.3s ease;
+}
+
+.hero-flow-spent {
+  height: 100%;
+  background: linear-gradient(90deg, #fb923c 0%, #f97316 100%);
+  transition: width 0.3s ease;
 }
 
 .hero-stats {
-  position: relative;
-  margin-top: 30rpx;
-  padding-top: 26rpx;
-  border-top: 1rpx solid rgba(255, 255, 255, 0.16);
+  margin-top: 22rpx;
   display: flex;
-  align-items: center;
+  gap: 18rpx;
 }
 
 .hero-stat {
   flex: 1;
   min-width: 0;
+  padding: 18rpx 20rpx;
+  border-radius: 20rpx;
+  background: rgba(250, 247, 240, 0.05);
+  border: 1rpx solid rgba(250, 247, 240, 0.07);
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
 }
 
-.hero-stat-value {
-  display: block;
-  font-size: 32rpx;
-  line-height: 42rpx;
-  font-weight: 700;
-  color: $white;
+.hero-stat-dot {
+  flex-shrink: 0;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
 }
 
-.hero-stat-value.spend {
-  color: #ffe3c2;
+.hero-stat-dot.earned {
+  background: #eab308;
+  box-shadow: 0 0 0 6rpx rgba(234, 179, 8, 0.14);
+}
+
+.hero-stat-dot.spent {
+  background: #fb923c;
+  box-shadow: 0 0 0 6rpx rgba(251, 146, 60, 0.14);
+}
+
+.hero-stat-main {
+  flex: 1;
+  min-width: 0;
 }
 
 .hero-stat-label {
   display: block;
-  margin-top: 6rpx;
-  font-size: 22rpx;
-  line-height: 30rpx;
-  color: rgba(255, 255, 255, 0.64);
+  font-size: 20rpx;
+  line-height: 28rpx;
+  color: rgba(250, 247, 240, 0.55);
 }
 
-.hero-divider {
-  width: 1rpx;
-  height: 48rpx;
-  margin: 0 24rpx;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.hero-tip {
-  position: relative;
-  margin-top: 26rpx;
-  padding: 16rpx 22rpx;
-  border-radius: $radius-md;
-  background: rgba(255, 255, 255, 0.12);
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-}
-
-.hero-tip-icon {
-  font-size: 26rpx;
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.hero-tip-text {
-  flex: 1;
-  min-width: 0;
-  font-size: 22rpx;
-  line-height: 30rpx;
-  color: rgba(255, 255, 255, 0.85);
+.hero-stat-value {
+  display: block;
+  margin-top: 2rpx;
+  font-size: 34rpx;
+  line-height: 42rpx;
+  font-weight: 700;
+  color: #faf7f0;
 }
 
 .filter-card {

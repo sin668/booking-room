@@ -223,36 +223,37 @@
           </view>
         </view>
 
-        <!-- Coupon Row -->
-        <view class="card coupon-card" @tap="openCouponSheet">
-          <view class="coupon-row-left">
-            <view class="small-icon-wrap coupon-icon">
-              <view class="ticket-icon" />
+        <!-- Coupon + Points Card -->
+        <view class="card benefit-card">
+          <view class="payment-option" @tap="openCouponSheet">
+            <view class="coupon-row-left">
+              <view class="small-icon-wrap coupon-icon">
+                <view class="ticket-icon" />
+              </view>
+              <text class="coupon-row-title">优惠券</text>
             </view>
-            <text class="coupon-row-title">优惠券</text>
-          </view>
-          <view class="coupon-row-right">
-            <text v-if="couponLoading" class="coupon-row-muted">加载中</text>
-            <text v-else-if="coupon" class="coupon-row-discount">-¥{{ couponDiscountText }}</text>
-            <text v-else class="coupon-row-muted">{{ couponSummaryText }}</text>
-            <text class="chevron">›</text>
-          </view>
-        </view>
-
-        <!-- Points Row -->
-        <view class="card coupon-card points-card" @tap="openPointsSheet">
-          <view class="coupon-row-left">
-            <view class="small-icon-wrap points-icon">
-              <view class="coin-icon" />
+            <view class="coupon-row-right">
+              <text v-if="couponLoading" class="coupon-row-muted">加载中</text>
+              <text v-else-if="coupon" class="coupon-row-discount">-¥{{ couponDiscountText }}</text>
+              <text v-else class="coupon-row-muted">{{ couponSummaryText }}</text>
+              <text class="chevron">›</text>
             </view>
-            <text class="coupon-row-title">积分</text>
           </view>
-          <view class="coupon-row-right">
-            <text v-if="pointsLoading" class="coupon-row-muted">加载中</text>
-            <text v-else-if="pointsLoadError" class="coupon-row-muted">加载失败</text>
-            <text v-else-if="selectedPoints" class="coupon-row-discount">-¥{{ pointsDiscountText }}</text>
-            <text v-else class="coupon-row-muted">{{ pointsSummaryText }}</text>
-            <text class="chevron">›</text>
+          <view class="payment-divider" />
+          <view class="payment-option" @tap="openPointsSheet">
+            <view class="coupon-row-left">
+              <view class="small-icon-wrap points-icon">
+                <view class="coin-icon" />
+              </view>
+              <text class="coupon-row-title">积分</text>
+            </view>
+            <view class="coupon-row-right">
+              <text v-if="pointsLoading" class="coupon-row-muted">加载中</text>
+              <text v-else-if="pointsLoadError" class="coupon-row-muted">加载失败</text>
+              <text v-else-if="selectedPoints" class="coupon-row-discount">-¥{{ pointsDiscountText }}</text>
+              <text v-else class="coupon-row-muted">{{ pointsSummaryText }}</text>
+              <text class="chevron">›</text>
+            </view>
           </view>
         </view>
 
@@ -1354,8 +1355,7 @@ function money(value) {
 .type-card { animation-delay: 0.05s; }
 .lesson-card { animation-delay: 0.1s; }
 .schedule-card { animation-delay: 0.12s; }
-.coupon-card { animation-delay: 0.15s; }
-.points-card { animation-delay: 0.16s; }
+.benefit-card { animation-delay: 0.15s; }
 .payment-card { animation-delay: 0.18s; }
 .price-card { animation-delay: 0.2s; }
 
@@ -1987,18 +1987,18 @@ function money(value) {
   color: #fff;
 }
 
-/* Coupon */
-.coupon-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 24rpx 32rpx;
+/* Coupon + Points */
+.benefit-card {
+  padding: 0;
+  overflow: hidden;
 }
 
 .coupon-row-left {
   display: flex;
   align-items: center;
   gap: 16rpx;
+  flex: 1;
+  min-width: 0;
 }
 
 .coupon-row-right {

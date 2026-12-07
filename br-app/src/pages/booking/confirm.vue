@@ -63,38 +63,39 @@
           </view>
         </view>
 
-        <!-- Coupon Row -->
-        <view class="card coupon-row-card" @tap="openCouponSheet">
-          <view class="coupon-row-left">
-            <view class="small-icon-wrap coupon-icon">
-              <view class="ticket-icon" />
+        <!-- Coupon + Points Card -->
+        <view class="card benefit-card">
+          <view class="payment-option" @tap="openCouponSheet">
+            <view class="coupon-row-left">
+              <view class="small-icon-wrap coupon-icon">
+                <view class="ticket-icon" />
+              </view>
+              <text class="coupon-row-title">优惠券</text>
             </view>
-            <text class="coupon-row-title">优惠券</text>
-          </view>
-          <view class="coupon-row-right">
-            <text v-if="couponLoading" class="coupon-row-muted">加载中</text>
-            <text v-else-if="selectedCoupon" class="coupon-row-discount">-¥{{ discountAmount }}</text>
-            <text v-else-if="couponLoadError" class="coupon-row-muted">加载失败</text>
-            <text v-else class="coupon-row-muted">{{ couponSummaryText }}</text>
-            <text class="chevron">›</text>
-          </view>
-        </view>
-
-        <!-- Points Row -->
-        <view class="card coupon-row-card points-row-card" @tap="openPointsSheet">
-          <view class="coupon-row-left">
-            <view class="small-icon-wrap points-icon">
-              <view class="coin-icon" />
+            <view class="coupon-row-right">
+              <text v-if="couponLoading" class="coupon-row-muted">加载中</text>
+              <text v-else-if="selectedCoupon" class="coupon-row-discount">-¥{{ discountAmount }}</text>
+              <text v-else-if="couponLoadError" class="coupon-row-muted">加载失败</text>
+              <text v-else class="coupon-row-muted">{{ couponSummaryText }}</text>
+              <text class="chevron">›</text>
             </view>
-            <text class="coupon-row-title">积分</text>
           </view>
-          <view class="coupon-row-right">
-            <text v-if="isExistingBooking" class="coupon-row-muted">不可更改</text>
-            <text v-else-if="pointsLoading" class="coupon-row-muted">加载中</text>
-            <text v-else-if="pointsLoadError" class="coupon-row-muted">加载失败</text>
-            <text v-else-if="selectedPoints" class="coupon-row-discount">-¥{{ pointsDiscountText }}</text>
-            <text v-else class="coupon-row-muted">{{ pointsSummaryText }}</text>
-            <text class="chevron">›</text>
+          <view class="payment-divider" />
+          <view class="payment-option" @tap="openPointsSheet">
+            <view class="coupon-row-left">
+              <view class="small-icon-wrap points-icon">
+                <view class="coin-icon" />
+              </view>
+              <text class="coupon-row-title">积分</text>
+            </view>
+            <view class="coupon-row-right">
+              <text v-if="isExistingBooking" class="coupon-row-muted">不可更改</text>
+              <text v-else-if="pointsLoading" class="coupon-row-muted">加载中</text>
+              <text v-else-if="pointsLoadError" class="coupon-row-muted">加载失败</text>
+              <text v-else-if="selectedPoints" class="coupon-row-discount">-¥{{ pointsDiscountText }}</text>
+              <text v-else class="coupon-row-muted">{{ pointsSummaryText }}</text>
+              <text class="chevron">›</text>
+            </view>
           </view>
         </view>
 
@@ -1007,12 +1008,10 @@ export default {
   animation-delay: 0.1s;
 }
 
-.coupon-row-card {
+.benefit-card {
   animation-delay: 0.05s;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 28rpx 32rpx;
+  padding: 0;
+  overflow: hidden;
 }
 
 .payment-card {
@@ -1038,8 +1037,7 @@ export default {
   transition: background 0.2s;
 }
 
-.payment-option:active,
-.coupon-row-card:active {
+.payment-option:active {
   background: $surface-soft;
 }
 
@@ -1122,10 +1120,6 @@ export default {
 
 .coupon-icon {
   background: rgba(255, 107, 107, 0.12);
-}
-
-.points-row-card {
-  animation-delay: 0.06s;
 }
 
 .points-icon {

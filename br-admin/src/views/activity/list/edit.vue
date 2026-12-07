@@ -59,7 +59,32 @@
               <n-form-item-gi label="排序值" path="sort_order" :show-feedback="false">
                 <n-input-number v-model:value="formValues.sort_order" style="width: 100%" />
               </n-form-item-gi>
+              <n-form-item-gi label="活动条件" path="condition_type">
+                <n-select
+                  v-model:value="formValues.condition_type"
+                  :options="conditionTypeOptions"
+                />
+              </n-form-item-gi>
+              <n-form-item-gi
+                v-if="formValues.condition_type !== 'none'"
+                :label="conditionValueLabel"
+                path="condition_value"
+              >
+                <n-input-number
+                  v-model:value="formValues.condition_value"
+                  :min="1"
+                  placeholder="请输入"
+                  style="width: 100%"
+                />
+              </n-form-item-gi>
             </n-grid>
+            <n-text
+              v-if="formValues.condition_type !== 'none'"
+              depth="3"
+              class="text-xs block mt-2"
+            >
+              用户达到条件后才能领取该活动关联的卡券
+            </n-text>
           </n-form>
         </n-card>
 
@@ -109,6 +134,7 @@
               theme="snow"
               :toolbar="richTextToolbar"
               placeholder="请输入活动规则、图文说明或使用须知"
+              @ready="handleEditorReady"
             />
           </div>
         </n-card>
@@ -164,6 +190,7 @@
     createActivity,
     getActivityById,
     updateActivity,
+    type ActivityConditionType,
     type ActivityCouponFormItem,
     type ActivityFormParams,
   } from '@/api/activity';
@@ -188,11 +215,27 @@
   const richTextToolbar = [
     ['bold', 'italic', 'underline', 'strike'],
     [{ header: [1, 2, 3, false] }],
+    [{ color: [] }, { background: [] }],
     [{ list: 'ordered' }, { list: 'bullet' }],
     [{ align: [] }],
     ['link', 'image'],
     ['clean'],
   ];
+
+  const conditionTypeOptions: Array<{ label: string; value: ActivityConditionType }> = [
+    { label: '无限制', value: 'none' },
+    { label: '连续打卡', value: 'consecutive_checkin' },
+    { label: '累计打卡', value: 'total_checkin' },
+    { label: '连续学习（天数）', value: 'consecutive_study_days' },
+    { label: '累计学习（时长）', value: 'total_study_hours' },
+  ];
+
+  const CONDITION_VALUE_LABELS: Record<string, string> = {
+    consecutive_checkin: '连续打卡次数',
+    total_checkin: '累计打卡次数',
+    consecutive_study_days: '连续学习天数',
+    total_study_hours: '累计学习小时数',
+  };
 
   const formValues = reactive<ActivityFormParams>({
     title: '',
@@ -202,11 +245,26 @@
     participant_count: 0,
     sort_order: 0,
     is_active: true,
+    condition_type: 'none',
+    condition_value: null,
     activity_coupons: [],
   });
 
+  const conditionValueLabel = computed(
+    () => CONDITION_VALUE_LABELS[formValues.condition_type ?? 'none'] ?? '条件数值'
+  );
+
   const rules: FormRules = {
     title: { required: true, message: '请输入活动标题', trigger: ['blur', 'input'] },
+    condition_value: {
+      trigger: ['blur', 'input'],
+      validator: (_rule, value) => {
+        if ((formValues.condition_type ?? 'none') === 'none') return true;
+        if (value == null) return new Error('请填写活动条件数值');
+        if (Number(value) < 1) return new Error('活动条件数值必须大于 0');
+        return true;
+      },
+    },
   };
 
   onMounted(async () => {
@@ -251,6 +309,8 @@
       formValues.participant_count = detail.participant_count;
       formValues.sort_order = detail.sort_order;
       formValues.is_active = detail.is_active;
+      formValues.condition_type = detail.condition_type ?? 'none';
+      formValues.condition_value = detail.condition_value ?? null;
       formValues.activity_coupons = cloneActivityCoupons(detail.activity_coupons || []);
     } catch (error) {
       window['$message']?.error(getReadableError(error, '活动详情加载失败，请稍后重试'));
@@ -335,6 +395,78 @@
     }
   }
 
+  // --- 富文本图片：统一上传 OSS，禁止 base64 ---
+
+  type QuillLike = {
+    root: HTMLElement;
+    getModule: (name: string) => { addHandler: (name: string, handler: () => void) => void } | null;
+    getSelection: (focus?: boolean) => { index: number; length: number } | null;
+    insertEmbed: (index: number, type: string, value: string, source?: string) => void;
+    setSelection: (index: number, length?: number) => void;
+  };
+
+  let quillEditor: QuillLike | null = null;
+
+  function handleEditorReady(editor: unknown) {
+    const candidate = (editor as { getQuill?: () => QuillLike } | null)?.getQuill?.() ?? editor;
+    const instance = candidate as QuillLike | null;
+    if (!instance?.root) return;
+    quillEditor = instance;
+    instance.getModule('toolbar')?.addHandler('image', () => selectEditorImage());
+    instance.root.addEventListener('paste', handleEditorPaste);
+    instance.root.addEventListener('drop', handleEditorDrop, true);
+  }
+
+  function selectEditorImage() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (file) {
+        void uploadAndInsertEditorImage(file);
+      }
+    };
+    input.click();
+  }
+
+  async function uploadAndInsertEditorImage(file: File) {
+    try {
+      const result = await uploadImage(file, 'common');
+      insertEditorImage(result.url);
+    } catch {
+      window['$message']?.error('图片上传失败，请重试');
+    }
+  }
+
+  function insertEditorImage(url: string) {
+    if (!quillEditor) return;
+    const selection = quillEditor.getSelection(true);
+    const index = selection?.index ?? 0;
+    quillEditor.insertEmbed(index, 'image', url, 'user');
+    quillEditor.setSelection(index + 1);
+  }
+
+  function handleEditorPaste(event: ClipboardEvent) {
+    const imageItem = Array.from(event.clipboardData?.items ?? []).find((item) =>
+      item.type.startsWith('image/')
+    );
+    const file = imageItem?.getAsFile();
+    if (!file) return;
+    event.preventDefault();
+    void uploadAndInsertEditorImage(file);
+  }
+
+  function handleEditorDrop(event: DragEvent) {
+    const file = Array.from(event.dataTransfer?.files ?? []).find((item) =>
+      item.type.startsWith('image/')
+    );
+    if (!file) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void uploadAndInsertEditorImage(file);
+  }
+
   // 保存活动
   async function handleSave() {
     try {
@@ -375,8 +507,11 @@
   }
 
   function normalizeActivityPayload(values: ActivityFormParams): ActivityFormParams {
+    const conditionType = values.condition_type ?? 'none';
     return {
       ...values,
+      condition_type: conditionType,
+      condition_value: conditionType === 'none' ? null : values.condition_value ?? null,
       content_html: values.content_html || '',
       activity_coupons: (values.activity_coupons || [])
         .filter((coupon) => !coupon._destroy)

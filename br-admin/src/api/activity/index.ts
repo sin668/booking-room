@@ -4,6 +4,13 @@ import { ADMIN_NATIVE_META } from '@/api/contracts/admin';
 
 // --- Types ---
 
+export type ActivityConditionType =
+  | 'none'
+  | 'consecutive_checkin'
+  | 'total_checkin'
+  | 'consecutive_study_days'
+  | 'total_study_hours';
+
 export interface ActivityItem {
   id: number;
   title: string;
@@ -13,6 +20,8 @@ export interface ActivityItem {
   participant_count: number;
   sort_order: number;
   is_active: boolean;
+  condition_type?: ActivityConditionType;
+  condition_value?: number | null;
   activity_coupon_count?: number;
   activity_coupon_claimed_count?: number;
   activity_coupons?: ActivityCouponItem[];
@@ -36,6 +45,8 @@ export interface ActivityFormParams {
   participant_count?: number;
   sort_order?: number;
   is_active?: boolean;
+  condition_type?: ActivityConditionType;
+  condition_value?: number | null;
   activity_coupons?: ActivityCouponFormItem[];
 }
 
@@ -47,6 +58,8 @@ export interface ActivityUpdateParams {
   participant_count?: number;
   sort_order?: number;
   is_active?: boolean;
+  condition_type?: ActivityConditionType;
+  condition_value?: number | null;
   activity_coupons?: ActivityCouponFormItem[];
 }
 

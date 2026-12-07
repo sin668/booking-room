@@ -13,10 +13,10 @@
 
 ## 3. br-admin 管理端
 
-- [ ] 3.1 `src/views/activity/list/edit.vue` 基本信息区块新增"活动条件"：类型下拉 + 条件数值输入（按类型显示单位），表单必填校验与编辑回显。
-- [ ] 3.2 `src/api/activity` 表单/详情类型增加活动条件字段。
-- [ ] 3.3 `edit.vue` 富文本编辑器：工具栏增加字体颜色；覆盖图片按钮为 OSS 上传后插入 https URL；拦截图片粘贴走同一上传流程；失败提示且不插入内容。
-- [ ] 3.4 br-admin 构建验证（`pnpm build`）通过。
+- [x] 3.1 `src/views/activity/list/edit.vue` 基本信息区块新增"活动条件"：类型下拉 + 条件数值输入（按类型显示单位），表单必填校验与编辑回显。
+- [x] 3.2 `src/api/activity` 表单/详情类型增加活动条件字段。
+- [x] 3.3 `edit.vue` 富文本编辑器：工具栏增加字体颜色；覆盖图片按钮为 OSS 上传后插入 https URL；拦截图片粘贴走同一上传流程；失败提示且不插入内容。
+- [x] 3.4 br-admin 构建验证（`pnpm build`）通过。
 
 ## 4. br-app 小程序端
 

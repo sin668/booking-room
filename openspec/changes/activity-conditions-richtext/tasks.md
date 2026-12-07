@@ -25,6 +25,6 @@
 
 ## 5. 文档与质量
 
-- [ ] 5.1 `docs/api.md` 更新活动详情、活动领券、管理端活动创建/更新/详情接口的条件字段说明。
-- [ ] 5.2 代码审查与重构：确认 service/schema/route 分层符合 Clean Architecture，消除条件判定重复代码。
-- [ ] 5.3 运行后端相关测试与 br-admin/br-app 构建，确认全部通过。
+- [x] 5.1 `docs/api.md` 更新活动详情、活动领券、管理端活动创建/更新/详情接口的条件字段说明。
+- [x] 5.2 代码审查与重构：确认 service/schema/route 分层符合 Clean Architecture，消除条件判定重复代码。
+- [x] 5.3 运行后端相关测试与 br-admin/br-app 构建，确认全部通过。

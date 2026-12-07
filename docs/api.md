@@ -1047,6 +1047,10 @@ HTTP 429 用户名修改冷却中：
   "cover_image": "https://example.com/activity.jpg",
   "participant_count": 326,
   "is_active": true,
+  "condition_type": "consecutive_checkin",
+  "condition_value": 15,
+  "condition_progress": 3,
+  "condition_met": false,
   "activity_coupons": [
     {
       "id": 10,
@@ -1084,8 +1088,12 @@ HTTP 429 用户名修改冷却中：
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | activity_coupons[].claim_status | string | available / claimed / limit_reached / not_started / ended / sold_out / disabled |
-| activity_coupons[].is_claimable | boolean | 当前用户或游客视角下是否可领取 |
+| activity_coupons[].is_claimable | boolean | 当前用户或游客视角下是否可领取；活动条件未达成时统一为 false |
 | activity_coupons[].remaining_user_claims | integer \| null | 登录用户剩余可领取数量；游客为 null |
+| condition_type | string | 活动条件类型：none / consecutive_checkin / total_checkin / consecutive_study_days / total_study_hours |
+| condition_value | integer \| null | 活动条件数值；无限制时为 null |
+| condition_progress | integer \| number \| null | 当前用户的达成进度；无限制或未登录时为 null |
+| condition_met | boolean \| null | 当前用户是否达成活动条件；无限制或未登录时为 null |
 
 **错误码：**
 - 404: 活动不存在或未上架
@@ -1137,7 +1145,7 @@ HTTP 429 用户名修改冷却中：
 **错误码：**
 - 401: 未认证
 - 404: 活动或活动卡券不存在
-- 409: 已抢光、超出限领数量、未到领取时间、已结束或活动卡券已停用
+- 409: 已抢光、超出限领数量、未到领取时间、已结束、活动卡券已停用或未达成活动条件
 
 ---
 
@@ -1503,6 +1511,8 @@ HTTP 429 用户名修改冷却中：
       "participant_count": 326,
       "sort_order": 1,
       "is_active": true,
+      "condition_type": "none",
+      "condition_value": null,
       "activity_coupon_count": 1,
       "activity_coupon_claimed_count": 12,
       "created_at": "2026-04-20T10:00:00",
@@ -1533,6 +1543,8 @@ HTTP 429 用户名修改冷却中：
   "participant_count": 0,
   "sort_order": 1,
   "is_active": true,
+  "condition_type": "consecutive_checkin",
+  "condition_value": 15,
   "activity_coupons": [
     {
       "coupon_id": 3,
@@ -1558,6 +1570,8 @@ HTTP 429 用户名修改冷却中：
 | participant_count | integer | 否 | 参与人数，默认 0，最小 0 |
 | sort_order | integer | 否 | 排序值，默认 0 |
 | is_active | boolean | 否 | 是否上架，默认 true |
+| condition_type | string | 否 | 活动条件类型，默认 none；可选 consecutive_checkin / total_checkin / consecutive_study_days / total_study_hours |
+| condition_value | integer \| null | 条件非 none 时必填 | 活动条件数值，最小 1；none 时忽略并清空 |
 | activity_coupons | array | 否 | 活动关联卡券配置；发布活动时可同时发布 |
 | activity_coupons[].coupon_id | integer | 是 | 卡券模板 ID |
 | activity_coupons[].total_quantity | integer | 是 | 活动总可领取库存，0 表示无库存 |
@@ -1580,6 +1594,8 @@ HTTP 429 用户名修改冷却中：
   "participant_count": 0,
   "sort_order": 1,
   "is_active": true,
+  "condition_type": "consecutive_checkin",
+  "condition_value": 15,
   "activity_coupons": [],
   "activity_coupon_count": 0,
   "activity_coupon_claimed_count": 0,
@@ -1617,6 +1633,8 @@ HTTP 429 用户名修改冷却中：
   "participant_count": 326,
   "sort_order": 1,
   "is_active": true,
+  "condition_type": "consecutive_checkin",
+  "condition_value": 15,
   "activity_coupons": [
     {
       "id": 10,
@@ -1683,6 +1701,8 @@ HTTP 429 用户名修改冷却中：
   "participant_count": 400,
   "sort_order": 2,
   "is_active": false,
+  "condition_type": "none",
+  "condition_value": null,
   "activity_coupons": []
 }
 ```
@@ -1696,6 +1716,8 @@ HTTP 429 用户名修改冷却中：
 | participant_count | integer | 参与人数，最小 0 |
 | sort_order | integer | 排序值 |
 | is_active | boolean | 是否上架 |
+| condition_type | string | 活动条件类型；切换为 none 时自动清空条件数值 |
+| condition_value | integer \| null | 活动条件数值，最小 1；条件非 none 时必填 |
 | activity_coupons | array \| null | 活动关联卡券配置；传入时按列表整体同步，缺失的旧配置会删除或停用 |
 
 **响应 200：** 返回更新后的活动对象（同 GET 单个活动）。

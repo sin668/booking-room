@@ -248,12 +248,21 @@
 
     <!-- Fixed bottom bar -->
     <view v-if="!pageLoading" class="bottom-bar">
-      <view class="bottom-left">
-        <text class="bottom-total-label">已选</text>
-        <text class="bottom-total-price">{{ selectedLessonIds.length }} 节</text>
+      <view class="bottom-info">
+        <view class="bottom-seat-info">
+          <text class="bottom-lesson-count">已选 {{ selectedLessonIds.length }} 节</text>
+          <text class="bottom-sep"> · </text>
+          <text class="bottom-zone">{{ bookingTypeLabel }}</text>
+        </view>
+        <text class="bottom-lesson-titles">{{ selectedLessonTitles || '请选择课时' }}</text>
       </view>
-      <view :class="['btn-pay', { disabled: !selectedLessonIds.length }]" @tap="confirmSelection">
-        <text class="btn-pay-text">确认选课</text>
+      <view class="bottom-price-row">
+        <text class="bottom-price">
+          <text class="bottom-price-symbol">¥</text>{{ bottomPrice }}
+        </text>
+        <view :class="['btn-pay', { disabled: !selectedLessonIds.length }]" @tap="confirmSelection">
+          <text class="btn-pay-text">确认选课</text>
+        </view>
       </view>
     </view>
   </view>
@@ -264,7 +273,7 @@ import { getCourseLessons } from '@/api/courseBooking'
 import { formatMoney, formatCourseSchedule, formatCourseStartDate } from '@/utils/formatters'
 import { ensureLogin } from '@/utils/auth'
 import { openCSChat } from '@/utils/customerService'
-import { computeFullPackageSaveAmount } from '@/utils/coursePricing'
+import { computeFullPackageSaveAmount, computePriceSummary } from '@/utils/coursePricing'
 
 
 export default {
@@ -316,6 +325,27 @@ export default {
 
     typeCount() {
       return 1 + (Number(this.courseInfo.custom_price) > 0 ? 1 : 0) + (this.hasVideoLessons ? 1 : 0)
+    },
+
+    bookingTypeLabel() {
+      return { fixed: '固定班课', custom: '1V1私人定制', video: '线上视频' }[this.bookingType] || ''
+    },
+
+    selectedLessonTitles() {
+      return this.lessons
+        .filter(lesson => this.selectedLessonIds.includes(lesson.id))
+        .map(lesson => lesson.title)
+        .join('、')
+    },
+
+    bottomPrice() {
+      return computePriceSummary({
+        courseInfo: this.courseInfo,
+        lessons: this.lessons,
+        selectedIds: this.selectedLessonIds,
+        bookingType: this.bookingType,
+        isFullPackage: this.isFullPackage,
+      }).totalPrice
     },
 
     scheduleDesc() {
@@ -564,7 +594,6 @@ export default {
       }
       this.bookingType = type
       this.scheduleType = type
-      this.isFullPackage = false
       // 切换预约类型时清除自定义时间选择
       this.selectedTimeSlot = ''
       // 线上视频只允许选择有视频的课时
@@ -572,6 +601,8 @@ export default {
         const videoLessonIds = this.lessons.filter(l => l.has_video).map(l => l.id)
         this.selectedLessonIds = this.selectedLessonIds.filter(id => videoLessonIds.includes(id))
       }
+      // 全套优惠只取决于是否选中全部课时，切换类型后需重算，保持与确认订单页一致
+      this.isFullPackage = type !== 'video' && this.selectedLessonIds.length === this.lessons.length
     },
 
     confirmSelection() {
@@ -1663,7 +1694,7 @@ function money(value) {
 
 /* Fixed bottom bar */
 .bottom-space {
-  height: calc(160rpx + env(safe-area-inset-bottom));
+  height: calc(224rpx + env(safe-area-inset-bottom));
 }
 
 .bottom-bar {
@@ -1677,29 +1708,58 @@ function money(value) {
   box-shadow: $shadow-bottom;
   backdrop-filter: blur(18rpx);
   z-index: 100;
+}
+
+.bottom-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  margin-bottom: 16rpx;
+  min-width: 0;
+}
+
+.bottom-seat-info {
+  display: flex;
+  align-items: baseline;
+}
+
+.bottom-lesson-count {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: $text-primary;
+}
+
+.bottom-lesson-titles {
+  font-size: 24rpx;
+  color: $text-secondary;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bottom-sep {
+  font-size: 24rpx;
+  color: $text-muted;
+}
+
+.bottom-zone {
+  font-size: 24rpx;
+  color: $primary;
+}
+
+.bottom-price-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.bottom-left {
-  display: flex;
-  align-items: baseline;
-  gap: 8rpx;
-}
-
-.bottom-total-label {
-  font-size: 28rpx;
-  color: $text-secondary;
-}
-
-.bottom-total-price {
+.bottom-price {
   font-size: 40rpx;
   font-weight: 700;
   color: $primary;
 }
 
-.bottom-total-symbol {
+.bottom-price-symbol {
   font-size: 26rpx;
 }
 

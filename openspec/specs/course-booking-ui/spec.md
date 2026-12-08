@@ -140,13 +140,15 @@
 - **AND** 默认选中"账户余额"
 
 ### Requirement: Price summary and checkout
-预约课程页在固定班课、1V1 私人定制、线上视频三种类型下 SHALL 仅用于选课，MUST NOT 展示优惠券、积分、支付方式、价格摘要和实付金额。底部固定操作栏 SHALL 仅显示「确认选课」按钮，点击后跳转确认订单页；价格明细、优惠与支付操作统一在确认订单页完成。UI 参照原型图 Price Summary 和 Bottom Action 区域。
+预约课程页在固定班课、1V1 私人定制、线上视频三种类型下 SHALL 仅用于选课，MUST NOT 展示优惠券、积分、支付方式与价格明细。底部固定操作栏 SHALL 展示已选课时数量、预约类型、已选课时标题，以及所选课时的课程费合计，并提供「确认选课」按钮，点击后跳转确认订单页；优惠券、积分、支付方式与最终实付金额统一在确认订单页完成。UI 参照自习室座位预约底部栏（信息区两行 + 价格与主按钮同行）。
 
-#### Scenario: Booking page shows confirm button
+#### Scenario: Booking page shows selected lessons and price
 - **GIVEN** 用户进入预约课程页
 - **WHEN** 页面渲染底部操作栏
-- **THEN** 主按钮显示「确认选课」
-- **AND** 不展示优惠券、积分、支付方式、价格摘要与底部合计
+- **THEN** 信息区显示「已选 N 节」、当前预约类型与已选课时标题
+- **AND** 显示所选课时的课程费合计（命中全套优惠时按全套价计算）
+- **AND** 主按钮显示「确认选课」
+- **AND** 不展示优惠券、积分与支付方式
 
 #### Scenario: Confirm with fixed lessons
 - **GIVEN** 用户选择固定班课并选择了至少一节课时
@@ -178,8 +180,10 @@
 #### Scenario: Video mode uses confirm button
 - **GIVEN** 用户选择「线上视频」类型
 - **WHEN** 页面渲染底部操作栏
-- **THEN** 主按钮显示「确认选课」
-- **AND** 不展示价格摘要、优惠券、积分与支付方式区域
+- **THEN** 信息区显示「线上视频」与已选课时标题
+- **AND** 显示所选课时的课时费用合计
+- **AND** 主按钮显示「确认选课」
+- **AND** 不展示优惠券、积分与支付方式区域
 
 ### Requirement: Course booking order display in order list
 订单列表页（`pages/orders/index.vue`）SHALL 支持展示课程预约订单，与自习室预约订单共存。课程预约订单展示差异化的信息。

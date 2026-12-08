@@ -156,18 +156,26 @@
             <div
               v-for="(lesson, index) in lessons"
               :key="lesson.id || `new-${index}`"
-              class="flex items-center gap-3 p-3 bg-gray-50 rounded-lg"
+              class="flex flex-wrap items-center gap-3 p-3 bg-gray-50 rounded-lg"
             >
-              <n-tag type="info" round size="small" :bordered="false" style="min-width: 28px; justify-content: center">
+              <n-tag
+                type="info"
+                round
+                size="small"
+                :bordered="false"
+                class="flex-shrink-0"
+                style="min-width: 28px; justify-content: center"
+              >
                 {{ index + 1 }}
               </n-tag>
               <n-input
                 v-model:value="lesson.title"
                 placeholder="课时标题"
                 class="flex-1"
+                style="min-width: 160px"
                 :disabled="!lesson._editable"
               />
-              <div v-if="lesson._editable" class="flex items-center gap-1" style="width: 140px; flex-shrink: 0">
+              <div v-if="lesson._editable" class="flex items-center gap-1 flex-shrink-0" style="width: 140px">
                 <n-input-number
                   v-model:value="lesson.duration_minutes"
                   placeholder="分钟"
@@ -180,58 +188,62 @@
               <n-text v-else depth="3" class="text-xs flex-shrink-0" style="width: 140px; text-align: center">
                 {{ lesson.duration_minutes ? `${lesson.duration_minutes}分钟` : '-' }}
               </n-text>
-              <div v-if="lesson._editable" class="flex items-center gap-1" style="width: 120px; flex-shrink: 0">
+              <div v-if="lesson._editable" class="flex items-center gap-1 flex-shrink-0" style="width: 128px">
                 <n-input-number
                   v-model:value="lesson.price"
                   placeholder="费用"
                   :min="0"
                   :precision="2"
-                  style="width: 84px"
+                  style="width: 96px"
                   size="small"
                 />
                 <n-text depth="3" class="text-xs">元</n-text>
               </div>
-              <n-text v-else depth="3" class="text-xs flex-shrink-0" style="width: 120px; text-align: center">
+              <n-text v-else depth="3" class="text-xs flex-shrink-0" style="width: 128px; text-align: center">
                 {{ lesson.price != null ? `¥${lesson.price}` : '-' }}
               </n-text>
-              <n-upload
-                v-if="lesson._editable"
-                :show-file-list="false"
-                accept="video/mp4,video/quicktime,video/webm"
-                :custom-request="(options) => handleLessonVideoUpload(lesson, options)"
-              >
-                <n-button size="tiny" secondary type="primary" :loading="lesson._videoUploading" style="flex-shrink: 0">
-                  {{ lesson.video_url ? '重新上传' : '上传视频' }}
+              <div class="flex items-center gap-2 ml-auto flex-shrink-0">
+                <!-- n-upload 默认 width:100%，在 flex 行里会抢占标题空间 -->
+                <n-upload
+                  v-if="lesson._editable"
+                  :show-file-list="false"
+                  accept="video/mp4,video/quicktime,video/webm"
+                  :custom-request="(options) => handleLessonVideoUpload(lesson, options)"
+                  style="width: auto"
+                >
+                  <n-button size="tiny" secondary type="primary" :loading="lesson._videoUploading">
+                    {{ lesson.video_url ? '重新上传' : '上传视频' }}
+                  </n-button>
+                </n-upload>
+                <n-button
+                  v-else-if="lesson.video_url"
+                  size="tiny"
+                  quaternary
+                  type="success"
+                  title="播放课时视频"
+                  @click="openVideoPreview(lesson)"
+                >
+                  <template #icon><n-icon><PlayCircleOutlined /></n-icon></template>
                 </n-button>
-              </n-upload>
-              <n-button
-                v-else-if="lesson.video_url"
-                size="tiny"
-                quaternary
-                type="success"
-                title="播放课时视频"
-                @click="openVideoPreview(lesson)"
-              >
-                <template #icon><n-icon><PlayCircleOutlined /></n-icon></template>
-              </n-button>
-              <span v-else style="width: 28px; flex-shrink: 0"></span>
-              <n-space v-if="lesson._editable" :size="4">
-                <n-button size="tiny" type="primary" @click="saveLesson(lesson, index)">保存</n-button>
-                <n-button size="tiny" @click="cancelEditLesson(lesson, index)">取消</n-button>
-              </n-space>
-              <n-space v-else :size="4">
-                <n-button size="tiny" quaternary type="info" @click="editLesson(lesson)">
-                  <template #icon><n-icon><EditOutlined /></n-icon></template>
-                </n-button>
-                <n-popconfirm @positive-click="handleDeleteLesson(lesson, index)">
-                  <template #trigger>
-                    <n-button size="tiny" quaternary type="error" style="display: inline-flex">
-                      <template #icon><n-icon><DeleteOutlined /></n-icon></template>
-                    </n-button>
-                  </template>
-                  确定删除该课时？
-                </n-popconfirm>
-              </n-space>
+                <span v-else style="width: 28px"></span>
+                <n-space v-if="lesson._editable" :size="4" :wrap="false">
+                  <n-button size="tiny" type="primary" @click="saveLesson(lesson, index)">保存</n-button>
+                  <n-button size="tiny" @click="cancelEditLesson(lesson, index)">取消</n-button>
+                </n-space>
+                <n-space v-else :size="4" :wrap="false">
+                  <n-button size="tiny" quaternary type="info" @click="editLesson(lesson)">
+                    <template #icon><n-icon><EditOutlined /></n-icon></template>
+                  </n-button>
+                  <n-popconfirm @positive-click="handleDeleteLesson(lesson, index)">
+                    <template #trigger>
+                      <n-button size="tiny" quaternary type="error" style="display: inline-flex">
+                        <template #icon><n-icon><DeleteOutlined /></n-icon></template>
+                      </n-button>
+                    </template>
+                    确定删除该课时？
+                  </n-popconfirm>
+                </n-space>
+              </div>
             </div>
             <n-button dashed block @click="addLesson" :loading="lessonSaving">
               <template #icon><n-icon><PlusOutlined /></n-icon></template>

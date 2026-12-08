@@ -1509,3 +1509,53 @@ class TestCourseOrderTeacherDisplay:
         detail = await auth_client.get(f"/api/v1/bookings/{booking.id}")
         assert detail.status_code == 200
         assert detail.json()["teacher_name"] == "张老师"
+
+
+class TestCustomOrderScheduleDisplay:
+    """1V1 定制订单应展示用户选择的时段，而非固定班课排课时段。"""
+
+    @pytest.mark.asyncio
+    async def test_custom_order_shows_selected_time_slots(
+        self, auth_client: AsyncClient, db_session: AsyncSession, seed_room_seat
+    ):
+        room = seed_room_seat["room"]
+        course = Course(room_id=room.id, name="公务员行测精讲", category="civil_service")
+        db_session.add(course)
+        await db_session.flush()
+        db_session.add(CourseSchedule(
+            course_id=course.id,
+            start_date=date(2026, 12, 10),
+            end_date=date(2027, 1, 10),
+            time_slots='[{"weekday": 4, "time_slot": "16:00-18:00"}, {"weekday": 6, "time_slot": "12:00-14:00"}]',
+            price=Decimal("90.00"),
+            custom_price=Decimal("120.00"),
+            schedule_type="fixed",
+        ))
+        await db_session.flush()
+
+        selected_slots = '[{"weekday": 1, "time_slot": "16:00-18:00"}]'
+        booking = Booking(
+            seat_id=None,
+            user_id=str(USER_ID),
+            room_id=room.id,
+            date=date(2026, 12, 14),
+            start_time=time(16, 0),
+            end_time=time(18, 0),
+            status="pending_confirm",
+            total_price=Decimal("120.00"),
+            booking_type="course",
+            course_id=course.id,
+            lesson_ids=[],
+            schedule_type="custom",
+            time_slots=selected_slots,
+        )
+        db_session.add(booking)
+        await db_session.flush()
+
+        resp = await auth_client.get("/api/v1/bookings")
+        assert resp.status_code == 200
+        assert resp.json()["items"][0]["schedule"] == selected_slots
+
+        detail = await auth_client.get(f"/api/v1/bookings/{booking.id}")
+        assert detail.status_code == 200
+        assert detail.json()["schedule"] == selected_slots

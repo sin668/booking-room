@@ -619,6 +619,10 @@ async def list_bookings(
             if sched is None and b.course_id:
                 sched = schedule_by_course.get(b.course_id)
             resp.schedule = sched.time_slots if sched else None
+            # 1V1 定制订单展示用户预约时选择的时段（bookings.time_slots），
+            # 而不是课程固定班课排课的时段
+            if getattr(b, "schedule_type", None) == "custom" and getattr(b, "time_slots", None):
+                resp.schedule = b.time_slots
             start_d = sched.start_date if sched else None
             # 1V1 定制订单的开课日期取用户预约时选择的日期（bookings.date），
             # 避免同一课程下固定班课排课的开课日期混淆定制订单展示
@@ -700,6 +704,11 @@ async def _attach_course_booking_detail(
             start_d = booking.date
         resp.start_date = start_d.isoformat() if start_d else None
         resp.end_date = schedule.end_date.isoformat() if schedule.end_date else None
+
+    # 1V1 定制订单展示用户预约时选择的时段（bookings.time_slots），
+    # 而不是课程固定班课排课的时段
+    if resp.schedule_type == "custom" and getattr(booking, "time_slots", None):
+        resp.schedule = booking.time_slots
 
     # 教师：优先订单记录的老师（1V1 定制确认前尚无定制排课）
     teacher_id = getattr(booking, "teacher_id", None) or (

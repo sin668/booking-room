@@ -1,5 +1,8 @@
 <template>
   <view class="page" :class="themeClass">
+    <!-- 自定义导航栏需先占位真实状态栏高度，否则小程序端整页会被顶到状态栏上方 -->
+    <view :style="{ height: statusBarHeight + 'px' }" class="status-spacer" />
+
     <view class="nav-bar">
       <view class="nav-back" @tap="goBack">
         <view class="nav-back-arrow" />
@@ -8,9 +11,14 @@
       <view class="nav-placeholder" />
     </view>
 
-    <scroll-view class="content" scroll-y>
+    <scroll-view class="content" :style="{ height: contentHeight }" scroll-y>
       <view v-if="pageLoading" class="loading-wrap">
         <text class="loading-text">加载中...</text>
+      </view>
+
+      <view v-else-if="loadError" class="empty-wrap">
+        <text class="empty-text">{{ loadError }}</text>
+        <text class="retry-text" @tap="loadVideos">点击重试</text>
       </view>
 
       <template v-else-if="!lessons.length">
@@ -79,6 +87,16 @@
 <script>
 import { getBookedLessonVideos } from '@/api/courseBooking'
 import { ensureLogin } from '@/utils/auth'
+import { getWindowInfo } from '@/utils/systemInfo'
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
+
+// 本地存储的视频地址是 /uploads/... 相对路径，小程序端无法解析，需补全为绝对地址
+function resolveMediaUrl(url) {
+  if (!url) return ''
+  if (/^(https?:)?\/\//.test(url) || /^(data|blob|cloud):/.test(url)) return url
+  return `${API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`
+}
 
 export default {
   data() {
@@ -89,10 +107,13 @@ export default {
       lessons: [],
       currentLesson: null,
       pageLoading: true,
+      loadError: '',
+      statusBarHeight: 0,
     }
   },
 
   onLoad(options) {
+    this.statusBarHeight = getWindowInfo().statusBarHeight || 0
     if (!ensureLogin()) return
     this.bookingId = options.booking_id || options.id
     if (!this.bookingId) {
@@ -103,19 +124,31 @@ export default {
     this.loadVideos()
   },
 
+  computed: {
+    contentHeight() {
+      // scroll-view 在小程序端必须有确定高度，仅靠 flex:1 真机会塌陷为 0 高度导致整页空白
+      return `calc(100vh - ${this.statusBarHeight}px - 88rpx)`
+    },
+  },
+
   methods: {
     async loadVideos() {
       this.pageLoading = true
+      this.loadError = ''
       try {
         const res = await getBookedLessonVideos(this.bookingId)
         this.courseName = res?.course_name || ''
-        this.courseCover = res?.course_cover || ''
-        this.lessons = Array.isArray(res?.lessons) ? res.lessons : []
+        this.courseCover = resolveMediaUrl(res?.course_cover)
+        this.lessons = (Array.isArray(res?.lessons) ? res.lessons : []).map((item) => ({
+          ...item,
+          video_url: resolveMediaUrl(item.video_url),
+        }))
         if (this.lessons.length) {
           this.currentLesson = this.lessons[0]
         }
       } catch (err) {
-        uni.showToast({ title: err?.message || err?.detail || '加载失败', icon: 'none' })
+        this.loadError = err?.message || err?.detail || '视频加载失败，请检查网络后重试'
+        uni.showToast({ title: this.loadError, icon: 'none' })
       } finally {
         this.pageLoading = false
       }
@@ -137,8 +170,10 @@ export default {
 .page {
   background: $bg-color;
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+}
+
+.status-spacer {
+  background: $surface;
 }
 
 .nav-bar {
@@ -180,8 +215,6 @@ export default {
 }
 
 .content {
-  flex: 1;
-  height: 0;
   padding: 24rpx;
   box-sizing: border-box;
 }
@@ -190,13 +223,20 @@ export default {
 .empty-wrap {
   padding: 120rpx 0;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 20rpx;
 }
 
 .loading-text,
 .empty-text {
   font-size: 26rpx;
   color: $text-muted;
+}
+
+.retry-text {
+  font-size: 26rpx;
+  color: $primary;
 }
 
 .card {

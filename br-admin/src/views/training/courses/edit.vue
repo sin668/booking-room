@@ -406,6 +406,16 @@
     }
   }
 
+  function normalizeLesson(l: LessonDraft): LessonDraft {
+    // 后端 Decimal 序列化为字符串，n-input-number 需要数字
+    const rawPrice = l.price as unknown as string | number | null | undefined;
+    const price =
+      rawPrice === null || rawPrice === undefined || rawPrice === ''
+        ? null
+        : Number(rawPrice);
+    return { ...l, price, _editable: false, _isNew: false };
+  }
+
   async function loadCourse(id: number) {
     loading.value = true;
     try {
@@ -426,11 +436,7 @@
 
       // 加载课时
       if (detail.lessons && detail.lessons.length > 0) {
-        lessons.value = detail.lessons.map((l) => ({
-          ...l,
-          _editable: false,
-          _isNew: false,
-        }));
+        lessons.value = detail.lessons.map(normalizeLesson);
       }
     } catch {
       window['$message']?.error('加载课程信息失败');
@@ -573,7 +579,7 @@
           sort_order: index + 1,
           is_free_preview: lesson.is_free_preview,
         });
-        lessons.value[index] = { ...created, _editable: false, _isNew: false };
+        lessons.value[index] = normalizeLesson({ ...created, price: created.price ?? null });
         window['$message']?.success('课时添加成功');
       } else {
         await updateLesson(courseId.value, lesson.id, {

@@ -394,11 +394,12 @@ class CourseBookingService:
             }
         elif data.booking_type == "video":
             # 线上视频按各课时费用累加，不参与全套优惠
+            paid_lesson_id_set = set(paid_lesson_ids)
             video_total = sum(
                 (
                     Decimal(str(lesson.price))
                     for lesson in selected_lessons
-                    if lesson.id in set(paid_lesson_ids) and lesson.price is not None
+                    if lesson.id in paid_lesson_id_set and lesson.price is not None
                 ),
                 Decimal("0"),
             )
@@ -761,7 +762,7 @@ class CourseBookingService:
     ):
         """查询线上视频订单的已购课时视频。
 
-        仅订单归属用户、订单类型为 video 且已支付时返回，课时按 lesson_ids 原序。
+        仅订单归属用户、订单类型为 video 且已支付时返回，课时按 sort_order 排列。
         """
         from app.services.booking_service import BookingNotFoundError
 
@@ -799,20 +800,22 @@ class CourseBookingService:
             CourseVideoListResponse,
         )
 
+        lessons = [
+            CourseVideoLessonItem(
+                lesson_id=lesson.id,
+                title=lesson.title,
+                video_url=lesson.video_url,
+                sort_order=lesson.sort_order,
+                price=lesson.price,
+            )
+            for lid in lesson_ids
+            if (lesson := lesson_map.get(lid)) is not None and lesson.video_url
+        ]
+
         return CourseVideoListResponse(
             booking_id=booking.id,
             course_name=course_name,
-            lessons=[
-                CourseVideoLessonItem(
-                    lesson_id=lesson.id,
-                    title=lesson.title,
-                    video_url=lesson.video_url,
-                    sort_order=lesson.sort_order,
-                    price=lesson.price,
-                )
-                for lid in lesson_ids
-                if (lesson := lesson_map.get(lid)) is not None and lesson.video_url
-            ],
+            lessons=sorted(lessons, key=lambda item: item.sort_order),
         )
 
     async def _save_custom_schedule(

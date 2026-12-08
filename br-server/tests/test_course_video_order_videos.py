@@ -137,12 +137,12 @@ async def test_get_purchased_videos_success(auth_client: AsyncClient, seed):
     assert data["booking_id"] == booking_id
     assert data["course_name"] == "线上视频课"
     assert [lesson["lesson_id"] for lesson in data["lessons"]] == [
-        seed["lessons"][1].id,
         seed["lessons"][0].id,
+        seed["lessons"][1].id,
     ]
-    assert data["lessons"][0]["video_url"] == "https://cdn.example.com/videos/2.mp4"
-    assert data["lessons"][0]["title"] == "第2讲"
-    assert data["lessons"][0]["price"] == "25.50"
+    assert data["lessons"][0]["video_url"] == "https://cdn.example.com/videos/1.mp4"
+    assert data["lessons"][0]["title"] == "第1讲"
+    assert data["lessons"][1]["price"] == "25.50"
 
 
 @pytest.mark.asyncio

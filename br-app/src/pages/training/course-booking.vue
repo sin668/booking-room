@@ -139,7 +139,7 @@
                 <text v-else class="lesson-status">{{ isVideoMode ? '可观看' : '可预约' }}</text>
               </view>
             </view>
-            <text v-if="isVideoMode" :class="['lesson-price', { 'lesson-price-free': !lesson.price }]">¥{{ money(lesson.price || 0) }}</text>
+            <text v-if="isVideoMode" :class="['lesson-price', { 'lesson-price-free': !lesson.price || lesson.is_free_preview }]">¥{{ money(lesson.is_free_preview ? 0 : (lesson.price || 0)) }}</text>
             <text v-else :class="['lesson-price', { 'lesson-price-free': lesson.is_free_preview }]">{{ lesson.is_free_preview ? '¥0' : '¥' + currentUnitPrice }}</text>
           </view>
 
@@ -585,7 +585,6 @@ export default {
         `schedule_type=${this.scheduleType}`,
         `lesson_ids=${this.selectedLessonIds.join(',')}`,
       ]
-      if (this.isFullPackage) params.push('is_full_package=1')
       if (this.scheduleType === 'custom') {
         params.push(`start_date=${this.selectedWeekdayDate}`)
         if (this.selectedTimeSlot) params.push(`time_slot=${encodeURIComponent(this.selectedTimeSlot)}`)

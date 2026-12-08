@@ -33,6 +33,24 @@ class TestVideoUploadAPI:
         assert data["content_type"] == "video/mp4"
 
     @pytest.mark.asyncio
+    async def test_admin_upload_mov_with_moov_header(
+        self, client: AsyncClient, tmp_path, monkeypatch
+    ):
+        """QuickTime 文件以 moov box 开头时也应接受。"""
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(settings, "UPLOAD_STORAGE_DRIVER", "local")
+
+        mov_bytes = b"\x00\x00\x00\x08moov" + b"\x00" * 64
+        resp = await client.post(
+            "/api/v1/admin/upload/video",
+            files={"file": ("lesson.mov", io.BytesIO(mov_bytes), "video/quicktime")},
+            headers={"X-Admin-Token": ADMIN_TOKEN},
+        )
+
+        assert resp.status_code == 200
+        assert resp.json()["url"].endswith(".mov")
+
+    @pytest.mark.asyncio
     async def test_video_endpoint_rejects_image(self, client: AsyncClient, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         monkeypatch.setattr(settings, "UPLOAD_STORAGE_DRIVER", "local")

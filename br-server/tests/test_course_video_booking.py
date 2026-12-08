@@ -257,3 +257,67 @@ async def test_video_wechat_callback_marks_completed(db_session: AsyncSession, s
     status = await service._determine_course_booking_status(booking)
 
     assert status == "completed"
+
+
+def test_booking_type_must_match_schedule_type():
+    """booking_type 与 schedule_type 不一致时应被 Schema 拒绝。"""
+    from pydantic import ValidationError
+
+    from app.schemas.course_booking import CourseBookingCreate
+
+    with pytest.raises(ValidationError):
+        CourseBookingCreate(
+            course_id=1,
+            booking_type="fixed",
+            lesson_ids=[1],
+            schedule_type="video",
+            payment_method="balance",
+        )
+
+
+@pytest.mark.asyncio
+async def test_pay_pending_video_booking_with_balance_completes(
+    auth_client: AsyncClient,
+    db_session: AsyncSession,
+    seed_video_course,
+    monkeypatch,
+):
+    """微信下单后的线上视频订单，用余额补支付后应直接 completed。"""
+    import app.api.routes.course_booking as course_booking_route
+
+    class FakeWechatClient:
+        async def create_jsapi_prepay(self, **kwargs):
+            return "prepay-id"
+
+        async def build_jsapi_payment_params(self, prepay_id):
+            return {"package": f"prepay_id={prepay_id}"}
+
+    monkeypatch.setattr(
+        course_booking_route, "build_wechat_pay_client", lambda: FakeWechatClient()
+    )
+
+    course = seed_video_course["course"]
+    lessons = seed_video_course["lessons"]
+
+    create_resp = await auth_client.post(
+        "/api/v1/course-bookings",
+        json={
+            "course_id": course.id,
+            "booking_type": "video",
+            "schedule_type": "video",
+            "lesson_ids": [lessons[1].id],
+            "payment_method": "wechat",
+        },
+    )
+    assert create_resp.status_code == 201, create_resp.text
+    booking_id = create_resp.json()["booking_id"]
+
+    pay_resp = await auth_client.post(
+        f"/api/v1/bookings/{booking_id}/pay",
+        json={"payment_method": "balance"},
+    )
+    assert pay_resp.status_code == 200, pay_resp.text
+
+    booking = (await db_session.execute(select(Booking).where(Booking.id == booking_id))).scalar_one()
+    assert booking.status == "completed"
+    assert booking.payment_status == "paid"

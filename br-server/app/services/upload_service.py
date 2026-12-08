@@ -398,7 +398,15 @@ def _content_type_for_extension(ext: str) -> str:
 
 def _has_valid_video_signature(head: bytes, ext: str) -> bool:
     if ext in {".mp4", ".mov"}:
-        return len(head) >= 8 and head[4:8] == b"ftyp"
+        # ISO BMFF/QuickTime 首个 box 可能是 ftyp，也可能直接以 moov/wide/mdat 开头
+        return len(head) >= 8 and head[4:8] in {
+            b"ftyp",
+            b"moov",
+            b"wide",
+            b"mdat",
+            b"free",
+            b"skip",
+        }
     if ext == ".webm":
         return head.startswith(b"\x1a\x45\xdf\xa3")
     return False

@@ -118,6 +118,11 @@
 - **THEN** 返回 400，提示课时不可用于线上视频
 - **AND** 不创建订单、不扣减余额、不使用优惠券、不扣减积分
 
+#### Scenario: Reject mismatched booking_type and schedule_type
+- **WHEN** 用户提交 `booking_type` 与 `schedule_type` 不一致的课程预约（如 `booking_type='fixed'`、`schedule_type='video'`）
+- **THEN** 返回 422，且不创建订单
+- **AND** 服务端 SHALL NOT 允许客户端通过两者不一致绕过线上视频课时校验
+
 #### Scenario: Create course booking with WeChat payment
 - **GIVEN** 用户已登录，选择微信支付
 - **WHEN** 用户提交课程预约

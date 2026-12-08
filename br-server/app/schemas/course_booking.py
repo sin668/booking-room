@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class CourseLessonItem(BaseModel):
@@ -33,6 +33,14 @@ class CourseBookingCreate(BaseModel):
     # 自定义预约的时间信息
     start_date: str | None = Field(None, description="课程开始日期，格式 YYYY-MM-DD")
     time_slot: str | None = Field(None, description="上课时间段，如 '09:00-11:00'")
+
+    @model_validator(mode="after")
+    def _schedule_type_matches_booking_type(self):
+        # 两种类型各由不同分支驱动（booking_type 计价/校验，schedule_type 查询购后视频），
+        # 不一致会造成绕过视频课时校验
+        if self.schedule_type != self.booking_type:
+            raise ValueError("schedule_type 必须与 booking_type 一致")
+        return self
 
 
 class CourseBookingResponse(BaseModel):

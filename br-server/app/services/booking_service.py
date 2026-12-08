@@ -878,12 +878,15 @@ async def pay_pending_booking(
             raise WalletBalanceInsufficientError("Wallet balance is insufficient")
 
         user.balance = Decimal(str(user.balance)) - total_price
-        # 根据预约开始时间判断状态：当前时间 < date+start_time → pending（待开始），否则 → confirmed
-        booking.status = resolve_seat_status(
-            now=booking_now(settings.BOOKING_TIMEZONE),
-            booking_date=booking.date,
-            start_time=booking.start_time,
-        ).value
+        # 线上视频订单支付即完成，其余按预约开始时间判断状态
+        if booking.booking_type == "course" and booking.schedule_type == "video":
+            booking.status = BookingStatus.COMPLETED.value
+        else:
+            booking.status = resolve_seat_status(
+                now=booking_now(settings.BOOKING_TIMEZONE),
+                booking_date=booking.date,
+                start_time=booking.start_time,
+            ).value
         booking.payment_status = "paid"
         booking.payment_method = "balance"
         booking.payment_provider = None

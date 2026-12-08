@@ -1,6 +1,6 @@
 workflow: full
 language: zh-CN
-phase: build
+phase: verify
 context_compression: off
 build_mode: autonomous
 build_pause: null
@@ -8,13 +8,13 @@ subagent_dispatch: null
 tdd_mode: tdd
 review_mode: standard
 isolation: current
-verify_mode: null
+verify_mode: full
 auto_transition: true
 base_ref: 622abc234e5ef121d941087cff32cc6ee7f9a846
 design_doc: openspec/changes/course-online-video-tutorial/design.md
 plan: docs/superpowers/plans/2026-12-08-course-online-video-tutorial.md
 verify_result: pending
-verify_failures: 0
+verify_failures: 1
 verification_report: null
 branch_status: pending
 created_at: 2026-12-08
@@ -24,8 +24,8 @@ archived: false
 bound_branch: main
 direct_override: null
 handoff_context: openspec/changes/course-online-video-tutorial/.comet/handoff/design-context.json
-handoff_hash: 395f2ac47da19a60a4d36dfd8c52c29876a13713ed672d5d3c481b2ba6a1f1a4
+handoff_hash: 34c9c011570b00570b65ad29e184ebdbb4c844674aa4fc107a28fc4af402e2d0
 classic_profile: full
 classic_migration: 1
 run_id: 2f5dbe1a-6489-4215-a685-3101594ef1f0
-check_epoch: 2
+check_epoch: 5

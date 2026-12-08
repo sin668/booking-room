@@ -59,4 +59,4 @@
 - [x] 8.2 代码审查与重构：确认 api/routes → services → models → schemas 分层，抽离重复的视频校验常量，避免在路由层散落业务判断 <!-- comet-task:8e22234e-ded1-4380-8b98-d4726b40cb5c -->
 - [x] 8.3 运行 br-server 相关 pytest 与整体测试 <!-- comet-task:bc6341b4-865f-433b-b99c-57a3beadb788 -->
 - [x] 8.4 手动验证关键链路：管理端上传视频并保存 → C 端出现线上视频类型 → 选课 → 确认订单支付 → 订单显示订购/查看视频 → 播放视频 <!-- comet-task:c62eb499-14d4-421e-8d22-eec571403878 -->
-- [ ] 8.5 在 main 分支提交并推送 GitHub <!-- comet-task:5849ee6c-17f0-4be0-a9b4-6141cc322ff0 -->
+- [x] 8.5 在 main 分支提交并推送 GitHub <!-- comet-task:5849ee6c-17f0-4be0-a9b4-6141cc322ff0 -->

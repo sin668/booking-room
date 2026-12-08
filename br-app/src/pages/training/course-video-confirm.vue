@@ -70,8 +70,8 @@
             </view>
             <text
               v-if="isVideoMode"
-              :class="['lesson-price', { 'lesson-price-free': !lesson.price }]"
-            >¥{{ money(lesson.price || 0) }}</text>
+              :class="['lesson-price', { 'lesson-price-free': !lesson.price || lesson.is_free_preview }]"
+            >¥{{ money(lesson.is_free_preview ? 0 : (lesson.price || 0)) }}</text>
             <text
               v-else
               :class="['lesson-price', { 'lesson-price-free': lesson.is_free_preview }]"
@@ -242,8 +242,12 @@
             <text class="summary-value">{{ selectedLessons.length }}课时</text>
           </view>
           <view class="summary-row">
+            <text class="summary-label">上课时间</text>
+            <text class="summary-value summary-time">{{ successTimeText }}</text>
+          </view>
+          <view class="summary-row">
             <text class="summary-label">支付金额</text>
-            <text class="summary-value summary-price">¥{{ priceSummary.totalPrice }}</text>
+            <text class="summary-value summary-price">¥{{ successAmountText }}</text>
           </view>
         </view>
         <view class="btn-done" @tap="onDone">
@@ -452,6 +456,17 @@ export default {
         return this.timeSlot || '请联系客服确认具体上课时间'
       }
       return formatCourseSchedule(this.courseInfo.schedule) || '按课表上课'
+    },
+
+    successTimeText() {
+      if (this.isVideoMode) return '无需上课时间，可随时观看'
+      const parts = [this.timeDateDesc, this.timeSlotDesc].filter(Boolean)
+      return parts.join(' ') || '按课表上课'
+    },
+
+    successAmountText() {
+      const total = this.successInfo?.total_price
+      return money(total != null ? total : this.priceSummary.totalPrice)
     },
 
     priceSummary() {
@@ -2156,6 +2171,11 @@ export default {
 .summary-price {
   font-weight: 600;
   color: $primary;
+}
+
+.summary-time {
+  max-width: 60%;
+  line-height: 1.4;
 }
 
 .btn-done {

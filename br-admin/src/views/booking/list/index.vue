@@ -16,17 +16,12 @@
       />
     </n-card>
     <BookingDetailModal ref="detailModalRef" />
-    <ScheduleModal
-      v-model:show="showScheduleModal"
-      :course-id="scheduleCourseId"
-      :course-name="scheduleCourseName"
-      @success="actionRef?.reload()"
-    />
   </n-flex>
 </template>
 
 <script lang="ts" setup>
   import { h, onMounted, reactive, ref } from 'vue';
+  import { useRouter } from 'vue-router';
   import { BasicTable, TableAction } from '@/components/Table';
   import { BasicForm, useForm } from '@/components/Form/index';
   import { cancelBooking, confirmBooking, getBookingList, type BookingItem } from '@/api/booking';
@@ -35,8 +30,8 @@
   import { normalizeDateRange } from '@/views/business/shared/formSchemaBuilders';
   import { buildBookingSearchSchemas, buildBookingTableColumns } from './builders';
   import BookingDetailModal from './BookingDetailModal.vue';
-  import ScheduleModal from '@/views/training/courses/ScheduleModal.vue';
 
+  const router = useRouter();
   const actionRef = ref();
   const detailModalRef = ref();
   const adminBusinessStore = useAdminBusiness();
@@ -120,16 +115,14 @@
     detailModalRef.value?.showModal(record.id);
   }
 
-  // 排课弹窗（与课程管理的排课弹窗一致）
-  const showScheduleModal = ref(false);
-  const scheduleCourseId = ref<number | null>(null);
-  const scheduleCourseName = ref('');
-
+  // 排课：跳转到排课管理页
   function handleSchedule(record: BookingItem) {
     if (!record.course_id) return;
-    scheduleCourseId.value = record.course_id;
-    scheduleCourseName.value = record.course_name || '';
-    showScheduleModal.value = true;
+    router.push({
+      name: 'training_course_schedule',
+      params: { courseId: record.course_id },
+      query: { course_name: record.course_name || '' },
+    });
   }
 
   const actionColumn = reactive({

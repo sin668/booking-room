@@ -1,31 +1,48 @@
 <template>
-  <n-modal
-    :show="show"
-    preset="card"
-    :title="`排课管理 - ${courseName}`"
-    style="width: 900px; max-width: 95vw"
-    :mask-closable="false"
-    @update:show="(val) => emit('update:show', val)"
-  >
-    <n-flex vertical :size="16">
-      <!-- 已有排课列表 -->
+  <n-flex vertical :size="16">
+    <!-- 顶部操作栏 -->
+    <n-card :bordered="false">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <n-button text @click="goBack">
+            <template #icon><n-icon><ArrowLeftOutlined /></n-icon></template>
+          </n-button>
+          <h2 class="text-lg font-semibold m-0">排课管理{{ courseName ? ` - ${courseName}` : '' }}</h2>
+        </div>
+        <n-button :loading="listLoading" @click="loadData">刷新</n-button>
+      </div>
+    </n-card>
+
+    <!-- 上部分：排课列表（按开始日期倒序，每页 10 条） -->
+    <n-card :bordered="false">
+      <template #header>
+        <n-text strong>排课列表</n-text>
+      </template>
       <n-spin :show="listLoading">
         <n-data-table
-          v-if="scheduleList.length > 0"
+          v-if="sortedSchedules.length > 0"
           :key="tableKey"
           :columns="tableColumns"
-          :data="scheduleList"
+          :data="pagedSchedules"
           :bordered="false"
           size="small"
           :row-key="(row: ScheduleRecord) => row.id"
+          :scroll-x="1400"
         />
         <n-empty v-else description="暂无排课记录" />
       </n-spin>
+      <div v-if="sortedSchedules.length > pageSize" class="pagination-bar">
+        <n-pagination
+          v-model:page="currentPage"
+          :item-count="sortedSchedules.length"
+          :page-size="pageSize"
+        />
+      </div>
+    </n-card>
 
-      <n-divider style="margin: 8px 0" />
-
-      <!-- 新增/编辑排课表单 -->
-      <n-card :bordered="false" class="bg-gray-50">
+    <!-- 下部分：新增/编辑排课 -->
+    <div ref="formCardRef">
+      <n-card :bordered="false">
         <template #header>
           <n-text strong>{{ editingId ? '编辑排课' : '新增排课' }}</n-text>
         </template>
@@ -226,8 +243,8 @@
           <n-form-item label="课程目录">
             <div style="width: 100%">
               <n-list v-if="computedLessonSchedule.length > 0" bordered>
-                <n-list-item 
-                  v-for="(item, index) in computedLessonSchedule" 
+                <n-list-item
+                  v-for="(item, index) in computedLessonSchedule"
                   :key="item.lessonId"
                   :class="{ 'lesson-locked': item.isLocked }"
                 >
@@ -263,14 +280,16 @@
           </n-flex>
         </template>
       </n-card>
-    </n-flex>
-  </n-modal>
+    </div>
+  </n-flex>
 </template>
 
 <script lang="ts" setup>
-  import { computed, h, nextTick, ref, watch } from 'vue';
+  import { computed, h, nextTick, onMounted, ref } from 'vue';
+  import { useRoute, useRouter } from 'vue-router';
   import type { FormInst, FormRules } from 'naive-ui';
   import { NButton, NTag } from 'naive-ui';
+  import { ArrowLeftOutlined } from '@vicons/antd';
   import { TimeOutline, AddOutline, CloseOutline } from '@vicons/ionicons5';
   import { BOOKING_STATUS_TAGS } from '@/views/business/shared/options';
   import {
@@ -286,16 +305,14 @@
     type LessonItem,
   } from '@/api/course';
 
-  const props = defineProps<{
-    show: boolean;
-    courseId: number | null;
-    courseName: string;
-  }>();
+  const route = useRoute();
+  const router = useRouter();
 
-  const emit = defineEmits<{
-    (e: 'update:show', val: boolean): void;
-    (e: 'success'): void;
-  }>();
+  const courseId = ref<number | null>(Number(route.params.courseId) || null);
+  const courseName = computed(() => String(route.query.course_name || ''));
+
+  const pageSize = 10;
+  const currentPage = ref(1);
 
   // 默认时间段（2小时一个时间段）
   const defaultTimeSlots = [
@@ -388,6 +405,7 @@
 
   // 状态
   const formRef = ref<FormInst | null>(null);
+  const formCardRef = ref<HTMLElement | null>(null);
   const listLoading = ref(false);
   const teacherLoading = ref(false);
   const saving = ref(false);
@@ -408,7 +426,7 @@
     full_custom_price: null as number | null,
   });
 
-  // 已选时间段（格式：dateStr|timeSlot）
+  // 已选时间段（格式：weekday|timeSlot）
   const selectedSlots = ref<Set<string>>(new Set());
 
   const formRules: FormRules = {
@@ -420,6 +438,25 @@
     },
     price: { required: true, type: 'number', message: '请输入每课时价格', trigger: 'blur' },
   };
+
+  // 排课列表按开始日期倒序；无开始日期的排在最末，同日按记录 ID 倒序
+  const sortedSchedules = computed(() =>
+    [...scheduleList.value].sort((a, b) => {
+      const dateCompare = (b.start_date || '').localeCompare(a.start_date || '');
+      if (dateCompare !== 0) return dateCompare;
+      return b.id - a.id;
+    })
+  );
+
+  const pagedSchedules = computed(() => {
+    const start = (currentPage.value - 1) * pageSize;
+    return sortedSchedules.value.slice(start, start + pageSize);
+  });
+
+  function clampCurrentPage() {
+    const maxPage = Math.max(1, Math.ceil(sortedSchedules.value.length / pageSize));
+    if (currentPage.value > maxPage) currentPage.value = maxPage;
+  }
 
   // 计算一周的日期（从开始日期起7天）
   const weekDates = computed(() => {
@@ -550,14 +587,11 @@
     });
   });
 
-
-
   /**
    * 解析课时标题：优先从已加载的 lessons 中匹配真实标题，
    * 其次使用 l.title（如有），最后 fallback 为 "第N讲"（index+1 保证从1开始）
    */
   function resolveLessonTitle(lessonId: number, index: number): string {
-    // 从已加载的 course lessons 中查找真实标题
     const lesson = lessons.value.find((l) => l.id === lessonId);
     const rawTitle = lesson?.title;
     if (rawTitle) {
@@ -568,14 +602,13 @@
 
   /** 格式化课程目录标题，避免重复的"第N讲"前缀 */
   function formatLessonTitle(title: string, index: number): string {
-    // 如果标题已经包含"第N讲"格式前缀（带或不带冒号），直接使用
     if (/^第\s*\d+\s*讲/.test(title)) {
       return title;
     }
     return `第${index + 1}讲：${title}`;
   }
 
-  /** 课程状态：优先使用后端计算的 schedule_status（当前日期 > 结课日期 → completed），前端兼容回退计算 */
+  /** 课程状态：优先使用后端计算的 schedule_status，前端兼容回退计算 */
   function isScheduleCompleted(row: ScheduleRecord): boolean {
     if (row.schedule_status) return row.schedule_status === 'completed';
     if (!row.end_date) return false;
@@ -724,17 +757,14 @@
     },
   ];
 
-  // 弹窗打开时加载数据
-  watch(
-    () => props.show,
-    (val) => {
-      if (val && props.courseId) {
-        loadData();
-      } else {
-        resetForm();
-      }
+  onMounted(async () => {
+    if (!courseId.value) {
+      window['$message']?.error('缺少课程参数');
+      router.replace({ name: 'training_courses' });
+      return;
     }
-  );
+    await loadData();
+  });
 
   async function loadData() {
     await Promise.all([loadTeachers(), loadSchedules(), loadLessons()]);
@@ -756,9 +786,9 @@
   }
 
   async function loadLessons() {
-    if (!props.courseId) return;
+    if (!courseId.value) return;
     try {
-      const data = await getCourseLessons(props.courseId);
+      const data = await getCourseLessons(courseId.value);
       lessons.value = data.sort((a, b) => a.sort_order - b.sort_order);
     } catch {
       // 静默失败，课时列表非关键数据
@@ -766,10 +796,10 @@
   }
 
   async function loadSchedules() {
-    if (!props.courseId) return;
+    if (!courseId.value) return;
     listLoading.value = true;
     try {
-      const data = await getCourseSchedules(props.courseId);
+      const data = await getCourseSchedules(courseId.value);
       // 深拷贝 + 字段映射：后端返回 lesson_schedules(lesson_date/lesson_time_slot)，
       // 前端 computed 依赖 course_lessons(scheduled_date/scheduled_time_slot)
       scheduleList.value = data.map((item: any) => ({
@@ -781,6 +811,7 @@
           scheduled_time_slot: ls.lesson_time_slot,
         })),
       }));
+      clampCurrentPage();
       tableKey.value += 1;
     } catch {
       window['$message']?.error('加载排课记录失败');
@@ -830,6 +861,7 @@
     // 重置表单验证状态，避免编辑时误报校验错误
     nextTick(() => {
       formRef.value?.restoreValidation();
+      formCardRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
     // 解析 time_slots（周几 + 时间段格式，兼容旧的日期格式）
@@ -895,10 +927,9 @@
   }
 
   function handlePostpone(item: { lessonId: number; title: string }) {
-    if (!props.courseId || !editingSchedule.value) return;
+    if (!courseId.value || !editingSchedule.value) return;
     // 保存当前编辑的排课 ID，避免 loadSchedules 后引用失效
     const currentEditingId = editingSchedule.value.id;
-    console.log('[postpone] 延期参数:', { courseId: props.courseId, scheduleId: currentEditingId, lessonId: item.lessonId, title: item.title });
     window['$dialog']?.warning({
       title: '确认延期',
       content: `是否确定延期课时"${item.title}"？`,
@@ -906,25 +937,19 @@
       negativeText: '取消',
       onPositiveClick: async () => {
         try {
-          console.log('[postpone] 调用 API:', { courseId: props.courseId!, scheduleId: currentEditingId, lessonId: item.lessonId });
-          const result = await postponeCourseLessonSchedule(
-            props.courseId!,
+          await postponeCourseLessonSchedule(
+            courseId.value!,
             currentEditingId,
             item.lessonId
           );
-          console.log('[postpone] API 返回结果:', result);
           window['$message']?.success('延期成功');
-          // 刷新排课列表（force: true 绕过缓存）
           await loadSchedules();
-          console.log('[postpone] 刷新后排课列表:', scheduleList.value.map(s => ({ id: s.id, end_date: s.end_date, lesson_count: s.course_lessons?.length || 0 })));
           // 从刷新后的列表中找到当前编辑的记录，用新数据更新 editingSchedule
           const updated = scheduleList.value.find((s) => s.id === currentEditingId);
           if (updated) {
             editingSchedule.value = { ...updated };
-            console.log('[postpone] 更新 editingSchedule:', { id: updated.id, end_date: updated.end_date });
           }
-        } catch (err) {
-          console.error('延期失败:', err);
+        } catch {
           window['$message']?.error('延期失败');
         }
       },
@@ -932,7 +957,7 @@
   }
 
   async function handleSave() {
-    if (!props.courseId) return;
+    if (!courseId.value) return;
     try {
       await formRef.value?.validate();
     } catch {
@@ -941,6 +966,7 @@
     }
 
     saving.value = true;
+    const isEditing = !!editingId.value;
     try {
       // 序列化时间段：保存周几（1-7）+ 时间段，表示每周循环上课
       const slotsArray = Array.from(selectedSlots.value).map((key) => {
@@ -959,17 +985,18 @@
         full_custom_price: formValues.value.full_custom_price,
       };
 
-      if (editingId.value) {
-        await updateCourseSchedule(props.courseId, editingId.value, payload);
+      if (isEditing) {
+        await updateCourseSchedule(courseId.value, editingId.value!, payload);
         window['$message']?.success('排课更新成功');
       } else {
-        await createCourseSchedule(props.courseId, payload);
+        await createCourseSchedule(courseId.value, payload);
         window['$message']?.success('排课添加成功');
+        // 新增记录按开始日期倒序后通常位于首页
+        currentPage.value = 1;
       }
 
       resetForm();
       await loadSchedules();
-      emit('success');
     } catch {
       window['$message']?.error('保存失败');
     } finally {
@@ -978,7 +1005,7 @@
   }
 
   function handleDeleteSchedule(row: ScheduleRecord) {
-    if (!props.courseId) return;
+    if (!courseId.value) return;
     window['$dialog']?.warning({
       title: '确认删除',
       content: '确定要删除这条排课记录吗？删除后对应的课时上课时间记录也将一并移除。',
@@ -989,10 +1016,9 @@
         if (deleting.value) return;
         deleting.value = true;
         try {
-          await deleteCourseSchedule(props.courseId!, row.id);
+          await deleteCourseSchedule(courseId.value!, row.id);
           window['$message']?.success('删除成功');
           await loadSchedules();
-          emit('success');
         } catch (err) {
           // 后端 detail（如「排课记录不存在」「该排课存在未取消的预约订单，无法删除」）
           // 已由 Alova 全局响应拦截器统一弹出，此处不再重复提示「删除失败」。
@@ -1000,7 +1026,6 @@
           const msg = String((err as Error)?.message || '');
           if (msg.includes('不存在')) {
             await loadSchedules();
-            emit('success');
           }
         } finally {
           deleting.value = false;
@@ -1008,9 +1033,23 @@
       },
     });
   }
+
+  function goBack() {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push({ name: 'training_courses' });
+    }
+  }
 </script>
 
 <style scoped>
+  .pagination-bar {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
+  }
+
   .schedule-grid {
     width: 100%;
     border: 1px solid #e0e0e0;

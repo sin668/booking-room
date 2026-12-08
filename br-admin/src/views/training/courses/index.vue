@@ -24,12 +24,6 @@
         </template>
       </BasicTable>
     </n-card>
-    <ScheduleModal
-      v-model:show="showScheduleModal"
-      :course-id="scheduleCourseId"
-      :course-name="scheduleCourseName"
-      @success="reloadTable"
-    />
   </n-flex>
 </template>
 
@@ -43,7 +37,6 @@
   import { toBasicTableResult } from '@/api/contracts/admin';
   import { createTextColumn, createTagColumn, createDateTimeColumn } from '@/views/business/shared/tableBuilders';
   import { COURSE_STATUS_TAGS, COURSE_CATEGORY_OPTIONS, COURSE_CATEGORY_LABELS } from './options';
-  import ScheduleModal from './ScheduleModal.vue';
 
   const router = useRouter();
   const actionRef = ref();
@@ -195,14 +188,12 @@
     });
   }
 
-  // 排课弹窗
-  const showScheduleModal = ref(false);
-  const scheduleCourseId = ref<number | null>(null);
-  const scheduleCourseName = ref('');
-
+  // 排课：跳转到排课管理页
   function handleSchedule(record: CourseItem) {
-    scheduleCourseId.value = record.id;
-    scheduleCourseName.value = record.name;
-    showScheduleModal.value = true;
+    router.push({
+      name: 'training_course_schedule',
+      params: { courseId: record.id },
+      query: { course_name: record.name },
+    });
   }
 </script>

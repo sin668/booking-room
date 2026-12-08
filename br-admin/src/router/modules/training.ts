@@ -34,6 +34,16 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('@/views/training/courses/edit.vue'),
       },
       {
+        path: 'courses/schedule/:courseId',
+        name: 'training_course_schedule',
+        meta: {
+          title: '排课管理',
+          hideInMenu: true,
+          activeMenu: 'training_courses',
+        },
+        component: () => import('@/views/training/courses/schedule.vue'),
+      },
+      {
         path: 'teachers',
         name: 'training_teachers',
         meta: {

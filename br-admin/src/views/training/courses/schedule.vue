@@ -13,7 +13,7 @@
       </div>
     </n-card>
 
-    <!-- 上部分：排课列表（按开始日期倒序，每页 10 条） -->
+    <!-- 上部分：排课列表（按开始日期倒序，每页 5 条） -->
     <n-card :bordered="false">
       <template #header>
         <n-text strong>排课列表</n-text>
@@ -41,190 +41,183 @@
     </n-card>
 
     <!-- 下部分：新增/编辑排课 -->
-    <div ref="formCardRef">
-      <n-card :bordered="false">
-        <template #header>
-          <n-text strong>{{ editingId ? '编辑排课' : '新增排课' }}</n-text>
-        </template>
-        <n-form
-          ref="formRef"
-          :model="formValues"
-          :rules="formRules"
-          label-placement="left"
-          label-width="100"
-        >
-          <n-grid :cols="2" :x-gap="16">
-            <n-gi>
-              <n-form-item label="授课老师" path="teacher_id">
-                <n-select
-                  v-model:value="formValues.teacher_id"
-                  placeholder="请选择老师"
-                  :options="teacherOptions"
-                  :loading="teacherLoading"
-                  :disabled="isCourseStarted"
-                  filterable
-                  clearable
-                />
-              </n-form-item>
-            </n-gi>
-            <n-gi>
-              <n-form-item label="开始日期" path="start_date">
-                <n-date-picker
-                  v-model:formatted-value="formValues.start_date"
-                  type="date"
-                  value-format="yyyy-MM-dd"
-                  style="width: 100%"
-                  :disabled="isCourseStarted"
-                  clearable
-                />
-              </n-form-item>
-            </n-gi>
-            <n-gi>
-              <n-form-item label="每课时价格" path="price">
-                <n-input-number
-                  v-model:value="formValues.price"
-                  placeholder="请输入"
-                  :min="0"
-                  :precision="2"
-                  style="width: 100%"
-                />
-              </n-form-item>
-            </n-gi>
-            <n-gi>
-              <n-form-item label="定制每课时价格" path="custom_price">
-                <n-input-number
-                  v-model:value="formValues.custom_price"
-                  placeholder="选填"
-                  :min="0"
-                  :precision="2"
-                  style="width: 100%"
-                />
-              </n-form-item>
-            </n-gi>
-            <n-gi>
-              <n-form-item label="全套优惠价" path="full_package_price">
-                <n-input-number
-                  v-model:value="formValues.full_package_price"
-                  placeholder="请输入"
-                  :min="0"
-                  :precision="2"
-                  style="width: 100%"
-                />
-              </n-form-item>
-            </n-gi>
-            <n-gi>
-              <n-form-item label="定制全套优惠价" path="full_custom_price">
-                <n-input-number
-                  v-model:value="formValues.full_custom_price"
-                  placeholder="选填"
-                  :min="0"
-                  :precision="2"
-                  style="width: 100%"
-                />
-              </n-form-item>
-            </n-gi>
-          </n-grid>
-
-          <!-- 时间段选择器 -->
-          <n-form-item label="上课时间段" path="time_slots">
-            <div class="schedule-wrapper">
-              <div v-if="weekDates.length > 0" :class="['schedule-grid', { 'schedule-locked': isCourseStarted }]">
-                <!-- 日期表头 -->
-                <div class="schedule-header">
-                  <div class="header-cell time-header-cell">时间段</div>
-                  <div
-                    v-for="date in weekDates"
-                    :key="date.dateStr"
-                    class="header-cell date-header"
-                  >
-                    <div class="weekday">{{ date.weekdayName }}</div>
-                    <div class="date">{{ date.dateDisplay }}</div>
-                  </div>
-                </div>
-                <!-- 时间段网格 -->
-                <div
-                  v-for="timeSlot in timeSlots"
-                  :key="timeSlot"
-                  class="schedule-row"
-                >
-                  <div class="time-label">
-                    {{ timeSlot }}
-                    <n-button
-                      v-if="!isDefaultTimeSlot(timeSlot)"
-                      text
-                      type="error"
-                      size="tiny"
-                      class="delete-slot-btn"
-                      @click.stop="removeCustomTimeSlot(timeSlot)"
-                    >
-                      <template #icon><n-icon size="12"><CloseOutline /></n-icon></template>
-                    </n-button>
-                  </div>
-                  <div
-                    v-for="date in weekDates"
-                    :key="`${date.weekday}-${timeSlot}`"
-                    class="slot-cell"
-                    :class="{ selected: isSelected(date.weekday, timeSlot) }"
-                    @click="toggleSlot(date.weekday, timeSlot)"
-                  >
-                    {{ isSelected(date.weekday, timeSlot) ? '✓' : '' }}
-                  </div>
-                </div>
-              </div>
-              <!-- 新增时间段（表格下方） -->
-              <div v-if="weekDates.length > 0" class="add-slot-outside">
-                <n-button
-                  v-if="!showAddSlotInput"
-                  text
-                  type="primary"
-                  size="small"
-                  @click="showAddSlotInput = true"
-                >
-                  <template #icon><n-icon size="14"><AddOutline /></n-icon></template>
-                  新增时间段
-                </n-button>
-                <div v-if="showAddSlotInput" class="add-slot-form">
-                  <n-time-picker
-                    v-model:formatted-value="newSlotStart"
-                    format="HH:mm"
-                    value-format="HH:mm"
-                    placeholder="开始"
-                    size="small"
-                    style="width: 90px"
-                    :show-icon="false"
-                  />
-                  <span class="add-slot-separator">-</span>
-                  <n-time-picker
-                    v-model:formatted-value="newSlotEnd"
-                    format="HH:mm"
-                    value-format="HH:mm"
-                    placeholder="结束"
-                    size="small"
-                    style="width: 90px"
-                    :show-icon="false"
-                  />
-                  <n-button
-                    type="primary"
-                    size="tiny"
-                    :disabled="!newSlotStart || !newSlotEnd"
-                    @click="confirmAddTimeSlot"
-                  >
-                    确定
-                  </n-button>
-                  <n-button
-                    size="tiny"
-                    @click="cancelAddTimeSlot"
-                  >
-                    取消
-                  </n-button>
-                </div>
-              </div>
-              <n-empty v-if="weekDates.length === 0" description="请先选择开始日期" />
+    <div ref="formCardRef" class="max-w-3xl mx-auto w-full">
+      <n-form ref="formRef" :model="formValues" :rules="formRules" label-placement="top">
+        <!-- 基本信息 -->
+        <n-card :bordered="false" class="shadow-sm schedule-section">
+          <template #header>
+            <div class="flex items-center gap-2">
+              <n-icon color="#4F6EF7"><InfoCircleOutlined /></n-icon>
+              <span class="text-sm font-bold">基本信息</span>
             </div>
-          </n-form-item>
+          </template>
+          <n-grid :cols="2" :x-gap="16">
+            <n-form-item-gi label="授课老师" path="teacher_id">
+              <n-select
+                v-model:value="formValues.teacher_id"
+                placeholder="请选择老师"
+                :options="teacherOptions"
+                :loading="teacherLoading"
+                :disabled="isCourseStarted"
+                filterable
+                clearable
+              />
+            </n-form-item-gi>
+            <n-form-item-gi label="开始日期" path="start_date">
+              <n-date-picker
+                v-model:formatted-value="formValues.start_date"
+                type="date"
+                value-format="yyyy-MM-dd"
+                style="width: 100%"
+                :disabled="isCourseStarted"
+                clearable
+              />
+            </n-form-item-gi>
+            <n-form-item-gi label="每课时价格" path="price">
+              <n-input-number
+                v-model:value="formValues.price"
+                placeholder="请输入"
+                :min="0"
+                :precision="2"
+                style="width: 100%"
+              />
+            </n-form-item-gi>
+            <n-form-item-gi label="定制每课时价格" path="custom_price">
+              <n-input-number
+                v-model:value="formValues.custom_price"
+                placeholder="选填"
+                :min="0"
+                :precision="2"
+                style="width: 100%"
+              />
+            </n-form-item-gi>
+            <n-form-item-gi label="全套优惠价" path="full_package_price">
+              <n-input-number
+                v-model:value="formValues.full_package_price"
+                placeholder="请输入"
+                :min="0"
+                :precision="2"
+                style="width: 100%"
+              />
+            </n-form-item-gi>
+            <n-form-item-gi label="定制全套优惠价" path="full_custom_price">
+              <n-input-number
+                v-model:value="formValues.full_custom_price"
+                placeholder="选填"
+                :min="0"
+                :precision="2"
+                style="width: 100%"
+              />
+            </n-form-item-gi>
+          </n-grid>
+        </n-card>
+
+        <!-- 上课时间段 -->
+        <n-card :bordered="false" class="shadow-sm schedule-section">
+          <template #header>
+            <div class="flex items-center gap-2">
+              <n-icon color="#4F6EF7"><CalendarOutlined /></n-icon>
+              <span class="text-sm font-bold">上课时间段</span>
+            </div>
+          </template>
+          <div class="schedule-wrapper">
+            <div v-if="weekDates.length > 0" :class="['schedule-grid', { 'schedule-locked': isCourseStarted }]">
+              <!-- 日期表头 -->
+              <div class="schedule-header">
+                <div class="header-cell time-header-cell">时间段</div>
+                <div
+                  v-for="date in weekDates"
+                  :key="date.dateStr"
+                  class="header-cell date-header"
+                >
+                  <div class="weekday">{{ date.weekdayName }}</div>
+                  <div class="date">{{ date.dateDisplay }}</div>
+                </div>
+              </div>
+              <!-- 时间段网格 -->
+              <div
+                v-for="timeSlot in timeSlots"
+                :key="timeSlot"
+                class="schedule-row"
+              >
+                <div class="time-label">
+                  {{ timeSlot }}
+                  <n-button
+                    v-if="!isDefaultTimeSlot(timeSlot)"
+                    text
+                    type="error"
+                    size="tiny"
+                    class="delete-slot-btn"
+                    @click.stop="removeCustomTimeSlot(timeSlot)"
+                  >
+                    <template #icon><n-icon size="12"><CloseOutline /></n-icon></template>
+                  </n-button>
+                </div>
+                <div
+                  v-for="date in weekDates"
+                  :key="`${date.weekday}-${timeSlot}`"
+                  class="slot-cell"
+                  :class="{ selected: isSelected(date.weekday, timeSlot) }"
+                  @click="toggleSlot(date.weekday, timeSlot)"
+                >
+                  {{ isSelected(date.weekday, timeSlot) ? '✓' : '' }}
+                </div>
+              </div>
+            </div>
+            <!-- 新增时间段（表格下方） -->
+            <div v-if="weekDates.length > 0" class="add-slot-outside">
+              <n-button
+                v-if="!showAddSlotInput"
+                text
+                type="primary"
+                size="small"
+                @click="showAddSlotInput = true"
+              >
+                <template #icon><n-icon size="14"><AddOutline /></n-icon></template>
+                新增时间段
+              </n-button>
+              <div v-if="showAddSlotInput" class="add-slot-form">
+                <n-time-picker
+                  v-model:formatted-value="newSlotStart"
+                  format="HH:mm"
+                  value-format="HH:mm"
+                  placeholder="开始"
+                  size="small"
+                  style="width: 90px"
+                  :show-icon="false"
+                />
+                <span class="add-slot-separator">-</span>
+                <n-time-picker
+                  v-model:formatted-value="newSlotEnd"
+                  format="HH:mm"
+                  value-format="HH:mm"
+                  placeholder="结束"
+                  size="small"
+                  style="width: 90px"
+                  :show-icon="false"
+                />
+                <n-button
+                  type="primary"
+                  size="tiny"
+                  :disabled="!newSlotStart || !newSlotEnd"
+                  @click="confirmAddTimeSlot"
+                >
+                  确定
+                </n-button>
+                <n-button
+                  size="tiny"
+                  @click="cancelAddTimeSlot"
+                >
+                  取消
+                </n-button>
+              </div>
+            </div>
+            <n-empty v-if="weekDates.length === 0" description="请先选择开始日期" />
+          </div>
 
           <!-- 已选时间段显示 -->
-          <n-form-item v-if="selectedSlotList.length > 0" label="已选时间段">
+          <div v-if="selectedSlotList.length > 0" class="mt-3">
+            <n-text depth="3" class="text-xs block mb-2">已选时间段</n-text>
             <n-flex wrap>
               <n-tag
                 v-for="slot in selectedSlotList"
@@ -237,49 +230,53 @@
                 {{ slot.label }}
               </n-tag>
             </n-flex>
-          </n-form-item>
+          </div>
+        </n-card>
 
-          <!-- 课程目录 -->
-          <n-form-item label="课程目录">
-            <div style="width: 100%">
-              <n-list v-if="computedLessonSchedule.length > 0" bordered>
-                <n-list-item
-                  v-for="(item, index) in computedLessonSchedule"
-                  :key="item.lessonId"
-                  :class="{ 'lesson-locked': item.isLocked }"
-                >
-                  <div class="lesson-item-row">
-                    <n-text class="lesson-title">{{ formatLessonTitle(item.title, index) }}</n-text>
-                    <span class="lesson-right-group">
-                      <n-text depth="3" class="lesson-time-text">于 {{ item.dateDisplay }} {{ item.timeSlotStart }} 上课</n-text>
-                      <n-button
-                        v-if="editingSchedule"
-                        text
-                        :type="item.canPostpone ? 'warning' : 'default'"
-                        :disabled="!item.canPostpone"
-                        class="postpone-btn"
-                        @click="handlePostpone(item)"
-                      >
-                        <template #icon><n-icon><TimeOutline /></n-icon></template>
-                        延期
-                      </n-button>
-                    </span>
-                  </div>
-                </n-list-item>
-              </n-list>
-              <n-empty v-else description="请先选择开始日期和上课时间段" />
+        <!-- 课程目录 -->
+        <n-card :bordered="false" class="shadow-sm schedule-section">
+          <template #header>
+            <div class="flex items-center gap-2">
+              <n-icon color="#4F6EF7"><UnorderedListOutlined /></n-icon>
+              <span class="text-sm font-bold">课程目录</span>
             </div>
-          </n-form-item>
-        </n-form>
-        <template #footer>
-          <n-flex justify="end" :size="12">
-            <n-button v-if="editingId" @click="cancelEdit">取消编辑</n-button>
-            <n-button type="primary" :loading="saving" @click="handleSave">
-              {{ editingId ? '更新' : '保存' }}
-            </n-button>
-          </n-flex>
-        </template>
-      </n-card>
+          </template>
+          <n-list v-if="computedLessonSchedule.length > 0" bordered>
+            <n-list-item
+              v-for="(item, index) in computedLessonSchedule"
+              :key="item.lessonId"
+              :class="{ 'lesson-locked': item.isLocked }"
+            >
+              <div class="lesson-item-row">
+                <n-text class="lesson-title">{{ formatLessonTitle(item.title, index) }}</n-text>
+                <span class="lesson-right-group">
+                  <n-text depth="3" class="lesson-time-text">于 {{ item.dateDisplay }} {{ item.timeSlotStart }} 上课</n-text>
+                  <n-button
+                    v-if="editingSchedule"
+                    text
+                    :type="item.canPostpone ? 'warning' : 'default'"
+                    :disabled="!item.canPostpone"
+                    class="postpone-btn"
+                    @click="handlePostpone(item)"
+                  >
+                    <template #icon><n-icon><TimeOutline /></n-icon></template>
+                    延期
+                  </n-button>
+                </span>
+              </div>
+            </n-list-item>
+          </n-list>
+          <n-empty v-else description="请先选择开始日期和上课时间段" />
+        </n-card>
+
+        <!-- 操作按钮 -->
+        <div class="flex justify-end gap-3 mt-4">
+          <n-button v-if="editingId" @click="cancelEdit">取消编辑</n-button>
+          <n-button type="primary" :loading="saving" @click="handleSave">
+            {{ editingId ? '更新' : '保存' }}
+          </n-button>
+        </div>
+      </n-form>
     </div>
   </n-flex>
 </template>
@@ -289,7 +286,12 @@
   import { useRoute, useRouter } from 'vue-router';
   import type { FormInst, FormRules } from 'naive-ui';
   import { NButton, NTag } from 'naive-ui';
-  import { ArrowLeftOutlined } from '@vicons/antd';
+  import {
+    ArrowLeftOutlined,
+    InfoCircleOutlined,
+    CalendarOutlined,
+    UnorderedListOutlined,
+  } from '@vicons/antd';
   import { TimeOutline, AddOutline, CloseOutline } from '@vicons/ionicons5';
   import { BOOKING_STATUS_TAGS } from '@/views/business/shared/options';
   import {
@@ -311,7 +313,7 @@
   const courseId = ref<number | null>(Number(route.params.courseId) || null);
   const courseName = computed(() => String(route.query.course_name || ''));
 
-  const pageSize = 10;
+  const pageSize = 5;
   const currentPage = ref(1);
 
   // 默认时间段（2小时一个时间段）
@@ -1047,6 +1049,11 @@
   .pagination-bar {
     display: flex;
     justify-content: flex-end;
+    margin-top: 16px;
+  }
+
+  /* 表单分区卡片之间的间距 */
+  .schedule-section + .schedule-section {
     margin-top: 16px;
   }
 

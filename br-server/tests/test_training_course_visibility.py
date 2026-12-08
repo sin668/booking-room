@@ -1,4 +1,4 @@
-"""C 端课程展示口径测试：没有进行中固定班课排课的课程不展示。
+"""C 端课程展示口径测试：有进行中固定班课排课或线上视频的课程才展示。
 
 覆盖 4 个列表类展示入口：
 - list_courses（培训课程列表 /pages/training/index）
@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.course import Course
+from app.models.course_lesson import CourseLesson
 from app.models.course_schedule import CourseSchedule
 from app.models.study_room import StudyRoom
 from app.models.teacher import Teacher
@@ -38,9 +39,22 @@ async def seed_visibility_data(db_session: AsyncSession):
         Course(name="无排课课程", sort_order=2, is_hot=True, **common),
         Course(name="仅已完成排课课程", sort_order=3, is_hot=True, **common),
         Course(name="仅定制排课课程", sort_order=4, is_hot=True, **common),
+        Course(name="仅线上视频课程", sort_order=5, is_hot=True, **common),
     ]
     db_session.add_all(courses)
     await db_session.flush()
+
+    # 仅有线上视频课时的课程：没有固定班课排课，但 C 端仍需展示
+    db_session.add(
+        CourseLesson(
+            course_id=courses[4].id,
+            title="线上第1讲",
+            duration_minutes=30,
+            price=10.0,
+            video_url="https://cdn.example.com/videos/online-1.mp4",
+            sort_order=1,
+        )
+    )
 
     today = date.today()
     schedules = [
@@ -80,11 +94,19 @@ class TestListCoursesVisibility:
 
         result = await list_courses(db_session)
         names = [item.name for item in result.items]
-        assert names == ["进行中固定班课"]
-        assert result.total == 1
+        assert names == ["进行中固定班课", "仅线上视频课程"]
+        assert result.total == 2
         # 展示数据取自排课记录
-        assert result.items[0].price == 100.0
-        assert result.items[0].teacher is not None
+        fixed_course = result.items[0]
+        assert fixed_course.price == 100.0
+        assert fixed_course.teacher is not None
+        assert fixed_course.has_fixed_schedule is True
+        assert fixed_course.has_video is False
+        # 仅线上视频课程没有固定班课排课，价格保持 0，由前端展示「线上视频」
+        video_course = result.items[1]
+        assert video_course.price == 0
+        assert video_course.has_fixed_schedule is False
+        assert video_course.has_video is True
 
 
 class TestTrainingRoomDetailVisibility:
@@ -99,7 +121,7 @@ class TestTrainingRoomDetailVisibility:
         )
         assert result is not None
         names = [c.name for c in result.courses]
-        assert names == ["进行中固定班课"]
+        assert names == ["进行中固定班课", "仅线上视频课程"]
         # 教室数量来自房间「管理教室」配置，未配置时默认 0
         assert result.classroom_count == 0
 
@@ -114,7 +136,7 @@ class TestHotCoursesVisibility:
         result = await list_training_rooms(db_session)
         room = result.items[0]
         names = [c.name for c in room.hot_courses]
-        assert names == ["进行中固定班课"]
+        assert names == ["进行中固定班课", "仅线上视频课程"]
 
 
 class TestRelatedCoursesVisibility:
@@ -128,4 +150,4 @@ class TestRelatedCoursesVisibility:
         result = await get_course_detail(db_session, visible_course.id)
         assert result is not None
         related_names = [c.name for c in result.related_courses]
-        assert related_names == []
+        assert related_names == ["仅线上视频课程"]

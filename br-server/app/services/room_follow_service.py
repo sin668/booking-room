@@ -15,7 +15,7 @@ from app.models.teacher_room import TeacherRoom
 from app.schemas.room_follow import FollowedRoomListResponse, FollowedRoomResponse
 from app.services.training_service import (
     _get_first_schedule_for_courses,
-    _has_in_progress_fixed_schedule,
+    _has_course_sales_entry,
 )
 
 
@@ -158,14 +158,12 @@ async def list_followed_rooms(
         return FollowedRoomListResponse(items=items, total=count)
 
     if follow_type == "course":
-        # Course follows: join with courses table
-        # 与 C 端其他课程页面口径一致：仅展示存在「进行中的固定班课」排课
-        # (schedule_type=fixed, schedule_status=in_progress) 的关注课程
+        # 与 C 端其他课程页面口径一致：展示存在进行中固定班课排课或线上视频课时的关注课程
         course_filters = [
             RoomFollow.user_id == user_id,
             RoomFollow.follow_type == "course",
             Course.status == "active",
-            _has_in_progress_fixed_schedule(),
+            _has_course_sales_entry(),
         ]
         # city_id 条件引用 StudyRoom，count/列表都需显式 JOIN，否则隐式笛卡尔积放大 total
         count_stmt = (

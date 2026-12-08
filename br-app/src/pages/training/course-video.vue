@@ -21,8 +21,19 @@
 
       <template v-else>
         <view class="card course-card">
-          <text class="course-name">{{ courseName || '课程视频' }}</text>
-          <text class="course-meta">共 {{ lessons.length }} 个课时视频</text>
+          <view class="course-header">
+            <image
+              v-if="courseCover"
+              class="course-cover"
+              :src="courseCover"
+              mode="aspectFill"
+            />
+            <view v-else class="course-cover course-cover-placeholder" />
+            <view class="course-header-info">
+              <text class="course-name">{{ courseName || '课程视频' }}</text>
+              <text class="course-meta">共 {{ lessons.length }} 个课时视频</text>
+            </view>
+          </view>
         </view>
 
         <view v-if="currentLesson" class="card player-card">
@@ -74,6 +85,7 @@ export default {
     return {
       bookingId: null,
       courseName: '',
+      courseCover: '',
       lessons: [],
       currentLesson: null,
       pageLoading: true,
@@ -97,6 +109,7 @@ export default {
       try {
         const res = await getBookedLessonVideos(this.bookingId)
         this.courseName = res?.course_name || ''
+        this.courseCover = res?.course_cover || ''
         this.lessons = Array.isArray(res?.lessons) ? res.lessons : []
         if (this.lessons.length) {
           this.currentLesson = this.lessons[0]
@@ -195,6 +208,28 @@ export default {
 }
 
 .course-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.course-header {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.course-cover {
+  width: 128rpx;
+  height: 96rpx;
+  border-radius: 12rpx;
+  flex-shrink: 0;
+  background: $surface-soft;
+}
+
+.course-header-info {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 8rpx;

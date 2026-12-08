@@ -223,11 +223,12 @@
                     <text class="hot-course-status">可预约</text>
                   </view>
                   <view class="hot-course-bottom">
-                    <view class="hot-course-price-wrap">
+                    <view v-if="course.has_fixed_schedule" class="hot-course-price-wrap">
                       <text class="hot-course-price-symbol">¥</text>
                       <text class="hot-course-price">{{ course.price }}</text>
                       <text class="hot-course-price-unit">/课时</text>
                     </view>
+                    <text v-else class="course-video-label">线上视频</text>
                     <view class="hot-book-pill" @tap.stop="goCourseBooking(course)">
                       <text class="hot-book-pill-text">预约</text>
                     </view>
@@ -305,11 +306,12 @@
                 -->
               </view>
               <view class="course-footer">
-                <view class="course-price-wrap">
+                <view v-if="course.has_fixed_schedule" class="course-price-wrap">
                   <text class="course-price-symbol">¥</text>
                   <text class="course-price">{{ course.price }}</text>
                   <text class="course-price-unit">/课时</text>
                 </view>
+                <text v-else class="course-video-label">线上视频</text>
                 <view class="course-book-btn" @tap.stop="goCourseBooking(course)">
                   <text class="book-btn-text">预约</text>
                 </view>
@@ -1741,6 +1743,12 @@ onReachBottom(() => {
   display: flex;
   align-items: baseline;
   gap: 2rpx;
+}
+
+.course-video-label {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: $primary;
 }
 
 .course-price-symbol {

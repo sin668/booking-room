@@ -61,9 +61,12 @@
         <!-- 价格区域 -->
         <view class="price-area">
           <view class="price-main">
-            <text class="price-symbol">¥</text>
-            <text class="price-value">{{ course.price || 0 }}</text>
-            <text class="price-unit">/课时</text>
+            <template v-if="course.has_fixed_schedule">
+              <text class="price-symbol">¥</text>
+              <text class="price-value">{{ course.price || 0 }}</text>
+              <text class="price-unit">/课时</text>
+            </template>
+            <text v-else class="price-value">线上视频</text>
           </view>
           <view v-if="course.is_hot" class="hot-badge">
             <text class="hot-text">本周热销Top3</text>
@@ -242,8 +245,11 @@
               <view class="related-body">
                 <text class="related-name">{{ rc.name }}</text>
                 <view class="related-price">
-                  <text class="related-price-val">¥{{ rc.price }}</text>
-                  <text class="related-price-unit">/课时</text>
+                  <template v-if="rc.has_fixed_schedule">
+                    <text class="related-price-val">¥{{ rc.price }}</text>
+                    <text class="related-price-unit">/课时</text>
+                  </template>
+                  <text v-else class="related-price-val">线上视频</text>
                 </view>
               </view>
             </view>
@@ -270,11 +276,12 @@
         <text class="action-ico-text">客服</text>
       </view>
       <view class="bottom-price">
-        <text class="bottom-price-label">单课时</text>
-        <view class="bottom-price-row">
+        <text class="bottom-price-label">{{ course.has_fixed_schedule ? '单课时' : '线上视频' }}</text>
+        <view v-if="course.has_fixed_schedule" class="bottom-price-row">
           <text class="bottom-price-val">¥{{ course.price || 0 }}</text>
           <text class="bottom-price-suffix">起</text>
         </view>
+        <text v-else class="bottom-price-suffix">按课时购买</text>
       </view>
       <view class="book-btn" @tap="onBook">
         <text class="book-btn-text">立即预约</text>

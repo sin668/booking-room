@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.booking_status import BookingStatus, resolve_course_status
@@ -790,10 +790,18 @@ class CourseBookingService:
             lesson_map = {lesson.id: lesson for lesson in lessons_result.scalars().all()}
 
         course_name = None
+        course_cover = None
         if booking.course_id:
-            course_name = (
-                await db.execute(select(Course.name).where(Course.id == booking.course_id))
-            ).scalar_one_or_none()
+            course_row = (
+                await db.execute(
+                    select(Course.name, Course.cover_image).where(
+                        Course.id == booking.course_id
+                    )
+                )
+            ).one_or_none()
+            if course_row is not None:
+                course_name = course_row[0]
+                course_cover = course_row[1]
 
         from app.schemas.course_booking import (
             CourseVideoLessonItem,
@@ -817,7 +825,62 @@ class CourseBookingService:
         return CourseVideoListResponse(
             booking_id=booking.id,
             course_name=course_name,
+            course_cover=course_cover,
             lessons=sorted(lessons, key=lambda item: item.sort_order),
+        )
+
+    async def list_purchased_video_courses(
+        self,
+        user_id: uuid.UUID,
+        db: AsyncSession,
+        page: int = 1,
+        page_size: int = 10,
+    ):
+        """查询用户已购线上视频课程（按订单维度，仅已支付且未取消）。"""
+        from app.schemas.course_booking import (
+            CourseVideoCourseItem,
+            CourseVideoCourseListResponse,
+        )
+
+        page_size = min(page_size, 50)
+        offset = (page - 1) * page_size
+        conditions = [
+            Booking.user_id == str(user_id),
+            Booking.schedule_type == "video",
+            Booking.payment_status == "paid",
+            Booking.status != BookingStatus.CANCELLED.value,
+        ]
+
+        total = (
+            await db.execute(
+                select(func.count()).select_from(Booking).where(*conditions)
+            )
+        ).scalar_one()
+
+        rows = (
+            await db.execute(
+                select(Booking, Course)
+                .outerjoin(Course, Booking.course_id == Course.id)
+                .where(*conditions)
+                .order_by(Booking.id.desc())
+                .offset(offset)
+                .limit(page_size)
+            )
+        ).all()
+
+        items = [
+            CourseVideoCourseItem(
+                booking_id=booking.id,
+                course_id=booking.course_id,
+                course_name=course.name if course else None,
+                cover_image=course.cover_image if course else None,
+                lesson_count=len(booking.lesson_ids or []),
+                purchased_at=booking.paid_at or booking.created_at,
+            )
+            for booking, course in rows
+        ]
+        return CourseVideoCourseListResponse(
+            items=items, total=total, page=page, page_size=page_size
         )
 
     async def _save_custom_schedule(

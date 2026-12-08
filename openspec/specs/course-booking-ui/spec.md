@@ -20,12 +20,20 @@
 - **AND** 右侧显示单价（如 ¥80/课时）
 
 ### Requirement: Booking type selection
-页面 SHALL 提供预约类型选择：固定班课、1V1 私人定制（课程配置了定制价时）和线上视频（课程至少有一节已配置视频的课时时）。以卡片形式展示，选中态显示蓝色边框和勾选图标。UI 参照原型图 Booking Type Selection 区域，线上视频卡片沿用同一视觉规范。
+页面 SHALL 提供预约类型选择：固定班课（课程存在进行中的固定班课排课时）、1V1 私人定制（课程配置了定制价时）和线上视频（课程至少有一节已配置视频的课时时）。仅有线上视频、没有进行中固定班课排课的课程 MUST 只展示并默认选中线上视频。以卡片形式展示，选中态显示蓝色边框和勾选图标。UI 参照原型图 Booking Type Selection 区域，线上视频卡片沿用同一视觉规范。
 
 #### Scenario: Default booking type is fixed
+- **GIVEN** 课程存在进行中的固定班课排课
 - **WHEN** 页面加载完成
 - **THEN** "固定班课"卡片显示选中态（蓝色边框 + 勾选图标）
 - **AND** 显示固定班课时间表（如"每周二 14:00-16:00"）和单价
+
+#### Scenario: Default booking type is online video for video-only course
+- **GIVEN** 课程没有进行中的固定班课排课，且至少一节课时已配置视频
+- **WHEN** 页面加载完成
+- **THEN** 预约类型区域只展示"线上视频"卡片
+- **AND** "线上视频"卡片显示选中态
+- **AND** 不展示"固定班课"与"1V1私人定制"卡片
 
 #### Scenario: Switch to custom 1V1
 - **WHEN** 用户点击"1V1私人定制"卡片
@@ -38,6 +46,13 @@
 - **THEN** 固定班课卡片恢复选中态
 - **AND** 单价恢复为固定班课价格
 - **AND** 上课时间区域显示固定时间表
+
+#### Scenario: Deselect unselectable lessons when switching to fixed
+- **GIVEN** 用户在线上视频或 1V1 私人定制下选中了课时
+- **AND** 其中部分课时在固定班课下已过期不可选
+- **WHEN** 用户切换到固定班课
+- **THEN** 已过期课时取消选中
+- **AND** 其余可选课时保持选中
 
 #### Scenario: Show online video type only when course has video lessons
 - **GIVEN** 课程下至少一节课时已配置视频

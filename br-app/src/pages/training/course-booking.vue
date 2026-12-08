@@ -52,7 +52,7 @@
             <view class="section-bar" />
             <text class="section-title">预约类型</text>
           </view>
-          <view class="type-grid" :class="{ 'type-grid--three': typeCount === 3 }">
+          <view class="type-grid" :class="{ 'type-grid--three': typeCount === 3, 'type-grid--one': typeCount === 1 }">
             <view
               v-if="hasVideoLessons"
               :class="['type-item', { active: bookingType === 'video' }]"
@@ -70,6 +70,7 @@
               </view>
             </view>
             <view
+              v-if="hasFixedSchedule"
               :class="['type-item', { active: bookingType === 'fixed' }]"
               @tap="switchBookingType('fixed')"
             >
@@ -86,7 +87,7 @@
               </view>
             </view>
             <view
-              v-if="Number(courseInfo.custom_price) > 0"
+              v-if="hasFixedSchedule && Number(courseInfo.custom_price) > 0"
               :class="['type-item', { active: bookingType === 'custom' }]"
               @tap="switchBookingType('custom')"
             >
@@ -288,6 +289,7 @@ export default {
       isFullPackage: false,
       lessonsExpanded: false,
       lessonScheduleMap: {},  // lesson_id -> date string (YYYY-MM-DD)
+      hasFixedSchedule: false,
 
       // Custom schedule time picker
       // 不默认选中周几：未选择时统一展示「请联系客服」提示，避免不同课程因老师可排课时段
@@ -324,7 +326,9 @@ export default {
     },
 
     typeCount() {
-      return 1 + (Number(this.courseInfo.custom_price) > 0 ? 1 : 0) + (this.hasVideoLessons ? 1 : 0)
+      return (this.hasFixedSchedule ? 1 : 0)
+        + (this.hasFixedSchedule && Number(this.courseInfo.custom_price) > 0 ? 1 : 0)
+        + (this.hasVideoLessons ? 1 : 0)
     },
 
     bookingTypeLabel() {
@@ -490,6 +494,13 @@ export default {
         const res = await getCourseLessons(this.courseId)
         this.courseInfo = res.course || res
         this.lessons = res.lessons || []
+        // 没有进行中的固定班课排课：只保留线上视频（若有），否则课程不可售
+        this.hasFixedSchedule = !!res.schedule
+        if (!this.hasFixedSchedule && this.hasVideoLessons) {
+          this.bookingType = 'video'
+          this.scheduleType = 'video'
+          this.isFullPackage = false
+        }
 
         // 从 schedule dict 获取开课日期（start_date 在 schedule 上，不在 course 上）
         if (res.schedule) {
@@ -584,7 +595,11 @@ export default {
     },
 
     switchBookingType(type) {
-      if (type === 'custom' && !(Number(this.courseInfo.custom_price) > 0)) {
+      if (type === 'fixed' && !this.hasFixedSchedule) {
+        uni.showToast({ title: '该课程暂无固定班课排课', icon: 'none' })
+        return
+      }
+      if (type === 'custom' && !(this.hasFixedSchedule && Number(this.courseInfo.custom_price) > 0)) {
         uni.showToast({ title: '该课程暂不支持1V1私人定制', icon: 'none' })
         return
       }
@@ -600,6 +615,10 @@ export default {
       if (type === 'video') {
         const videoLessonIds = this.lessons.filter(l => l.has_video).map(l => l.id)
         this.selectedLessonIds = this.selectedLessonIds.filter(id => videoLessonIds.includes(id))
+      }
+      // 切回固定班课时，固定班课下不可选的过期课时需要取消选中
+      if (type === 'fixed') {
+        this.selectedLessonIds = this.selectedLessonIds.filter(id => !this.isLessonExpired(id))
       }
       // 全套优惠只取决于是否选中全部课时，切换类型后需重算，保持与确认订单页一致
       this.isFullPackage = type !== 'video' && this.selectedLessonIds.length === this.lessons.length
@@ -846,6 +865,10 @@ function money(value) {
 .type-grid--three {
   grid-template-columns: repeat(3, 1fr);
   gap: 12rpx;
+}
+
+.type-grid--one {
+  grid-template-columns: 1fr;
 }
 
 .type-grid--three .type-item {

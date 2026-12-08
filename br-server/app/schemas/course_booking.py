@@ -1,5 +1,6 @@
 """课程预约相关 Schema。"""
 
+from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -79,5 +80,26 @@ class CourseVideoListResponse(BaseModel):
 
     booking_id: int
     course_name: str | None = None
+    course_cover: str | None = None
     lessons: list[CourseVideoLessonItem]
+
+
+class CourseVideoCourseItem(BaseModel):
+    """已购线上视频课程（按订单维度）。"""
+
+    booking_id: int
+    course_id: int | None = None
+    course_name: str | None = None
+    cover_image: str | None = None
+    lesson_count: int = 0
+    purchased_at: datetime | None = None
+
+
+class CourseVideoCourseListResponse(BaseModel):
+    """已购线上视频课程列表。"""
+
+    items: list[CourseVideoCourseItem]
+    total: int
+    page: int
+    page_size: int
 

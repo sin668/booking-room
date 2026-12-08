@@ -241,7 +241,7 @@
             </view>
             <!-- 已评价的订单仍展示入口，由发表页的进入预判与后端 400 兜底，避免列表页逐单查评价 -->
             <view
-              v-if="order.status === 'completed' && !isVideoCourse(order)"
+              v-if="order.status === 'completed'"
               class="action-btn"
               @tap="goReview(order)"
             >

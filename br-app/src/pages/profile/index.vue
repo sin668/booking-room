@@ -71,6 +71,14 @@
           <text class="menu-item-meta">查看全部</text>
           <view class="icon icon-arrow-right menu-arrow" />
         </view>
+        <view class="menu-item" @tap="navigateTo('/pages-sub/course-video/index')">
+          <view class="menu-icon teal">
+            <view class="video-course-icon" />
+          </view>
+          <text class="menu-item-text">课程视频</text>
+          <text class="menu-item-meta">{{ videoCourseText }}</text>
+          <view class="icon icon-arrow-right menu-arrow" />
+        </view>
         <view class="menu-item" @tap="navigateTo('/pages-sub/checkin/index')">
           <view class="menu-icon orange">
             <view class="icon icon-fire fire-icon" />
@@ -198,6 +206,7 @@ import { formatAmount, formatMoney } from '@/utils/formatters'
 import { fetchBookingsPage } from '@/services/bookingPageService'
 import { getUserCertifications } from '@/api/certification'
 import { getCheckinSummary } from '@/api/checkin'
+import { getPurchasedVideoCourses } from '@/api/courseBooking'
 
 export default {
   data() {
@@ -214,6 +223,7 @@ export default {
       reviewCount: 0,
       unreadMessageCount: 0,
       inProgressOrderCount: 0,
+      videoCourseCount: 0,
       verifiedCertificationCount: 0,
     }
   },
@@ -245,6 +255,9 @@ export default {
     },
     inProgressOrderText() {
       return this.inProgressOrderCount > 0 ? `${this.inProgressOrderCount}项进行中` : ''
+    },
+    videoCourseText() {
+      return `${this.videoCourseCount}个课程视频`
     },
     verifiedCertificationText() {
       return this.verifiedCertificationCount > 0 ? `${this.verifiedCertificationCount}项已认证` : ''
@@ -313,7 +326,7 @@ export default {
     async loadProfileStats() {
       const requestId = ++this.profileRequestId
       const month = this.currentMonthString()
-      const [balanceResult, couponResult, studyResult, , reviewResult, unreadResult, orderResult, certResult, checkinResult] = await Promise.allSettled([
+      const [balanceResult, couponResult, studyResult, , reviewResult, unreadResult, orderResult, videoCourseResult, certResult, checkinResult] = await Promise.allSettled([
         getBalance(),
         getCoupons('available'),
         getMonthlySummary({ month }),
@@ -321,6 +334,7 @@ export default {
         getReviewList({ mine: true, page_size: 1 }),
         getNotificationUnreadSummary(),
         fetchBookingsPage({ page: 1, page_size: 1, status: 'in_progress' }),
+        getPurchasedVideoCourses({ page: 1, page_size: 1 }),
         getUserCertifications(),
         getCheckinSummary({ month }),
       ])
@@ -358,6 +372,11 @@ export default {
       } else {
         this.inProgressOrderCount = 0
       }
+
+      // 已购线上视频课程数量
+      this.videoCourseCount = videoCourseResult.status === 'fulfilled'
+        ? (videoCourseResult.value?.total || 0)
+        : 0
 
       // 已认证的数量
       if (certResult.status === 'fulfilled') {
@@ -793,6 +812,25 @@ export default {
   background: $primary;
   transform-origin: bottom center;
   transform: rotate(-42deg);
+}
+
+.video-course-icon {
+  width: 34rpx;
+  height: 26rpx;
+  border-radius: 6rpx;
+  border: 3rpx solid $primary;
+  position: relative;
+  box-sizing: border-box;
+}
+
+.video-course-icon::after {
+  content: '';
+  position: absolute;
+  left: 11rpx;
+  top: 5rpx;
+  border-left: 10rpx solid $primary;
+  border-top: 6rpx solid transparent;
+  border-bottom: 6rpx solid transparent;
 }
 
 .wallet-icon {

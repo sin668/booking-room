@@ -26,6 +26,8 @@ class HotCourseItem(BaseModel):
     enrollment_count: int
     schedule: str | None = None
     start_date: str | None = None
+    has_fixed_schedule: bool = False
+    has_video: bool = False
     tags: list[str] = []
 
     @field_validator("tags", mode="before")
@@ -83,6 +85,8 @@ class CourseResponse(BaseModel):
     enrollment_count: int
     schedule: str | None = None
     start_date: str | None = None
+    has_fixed_schedule: bool = False
+    has_video: bool = False
     tags: list[str] = []
     status: str
     is_hot: bool = False
@@ -168,6 +172,8 @@ class RelatedCourseItem(BaseModel):
     name: str
     cover_image: str | None = None
     price: Decimal
+    has_fixed_schedule: bool = False
+    has_video: bool = False
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -184,6 +190,8 @@ class CourseDetailResponse(BaseModel):
     enrollment_count: int
     schedule: str | None = None
     start_date: str | None = None
+    has_fixed_schedule: bool = False
+    has_video: bool = False
     tags: list[str] = []
     status: str
     is_hot: bool = False

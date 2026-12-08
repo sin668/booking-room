@@ -35,7 +35,13 @@ async def seed(db_session: AsyncSession):
     db_session.add(room)
     await db_session.flush()
 
-    course = Course(room_id=room.id, name="线上视频课", category="music", status="active")
+    course = Course(
+        room_id=room.id,
+        name="线上视频课",
+        category="music",
+        status="active",
+        cover_image="https://cdn.example.com/covers/video.png",
+    )
     db_session.add(course)
     await db_session.flush()
 
@@ -136,6 +142,7 @@ async def test_get_purchased_videos_success(auth_client: AsyncClient, seed):
     data = resp.json()
     assert data["booking_id"] == booking_id
     assert data["course_name"] == "线上视频课"
+    assert data["course_cover"] == "https://cdn.example.com/covers/video.png"
     assert [lesson["lesson_id"] for lesson in data["lessons"]] == [
         seed["lessons"][0].id,
         seed["lessons"][1].id,
@@ -145,6 +152,57 @@ async def test_get_purchased_videos_success(auth_client: AsyncClient, seed):
     assert data["lessons"][0]["id"] == seed["lessons"][0].id
     assert data["lessons"][0]["duration_minutes"] == 30
     assert data["lessons"][1]["price"] == "25.50"
+
+
+@pytest.mark.asyncio
+async def test_list_purchased_video_courses(auth_client: AsyncClient, seed):
+    booking_id = await _create_video_booking(auth_client, seed, [0, 1])
+
+    resp = await auth_client.get("/api/v1/course-bookings/video-courses")
+
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["total"] == 1
+    item = data["items"][0]
+    assert item["booking_id"] == booking_id
+    assert item["course_id"] == seed["course"].id
+    assert item["course_name"] == "线上视频课"
+    assert item["cover_image"] == "https://cdn.example.com/covers/video.png"
+    assert item["lesson_count"] == 2
+
+
+@pytest.mark.asyncio
+async def test_list_purchased_video_courses_excludes_unpaid_and_other_users(
+    auth_client: AsyncClient, db_session: AsyncSession, seed
+):
+    course = seed["course"]
+    lessons = seed["lessons"]
+    common = dict(
+        room_id=course.room_id,
+        seat_id=None,
+        date=TODAY,
+        start_time=datetime.now(CHINA_TIMEZONE).time(),
+        end_time=datetime.now(CHINA_TIMEZONE).time(),
+        original_price=Decimal("25.50"),
+        discount_amount=Decimal("0.00"),
+        total_price=Decimal("25.50"),
+        payment_method="wechat",
+        booking_type="course",
+        course_id=course.id,
+        lesson_ids=[lessons[1].id],
+        schedule_type="video",
+    )
+    db_session.add_all([
+        Booking(user_id=str(USER_ID), status="pending_start", payment_status="pending", **common),
+        Booking(user_id=str(OTHER_USER_ID), status="completed", payment_status="paid", **common),
+    ])
+    await db_session.flush()
+
+    resp = await auth_client.get("/api/v1/course-bookings/video-courses")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["total"] == 0
+    assert resp.json()["items"] == []
 
 
 @pytest.mark.asyncio

@@ -137,6 +137,10 @@
           "style": { "navigationBarTitleText": "学习记录" }
         },
         {
+          "path": "course-video/index",
+          "style": { "navigationBarTitleText": "课程视频" }
+        },
+        {
           "path": "checkin/index",
           "style": { "navigationBarTitleText": "签到日历" }
         },

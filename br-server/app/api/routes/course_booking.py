@@ -1,6 +1,6 @@
 """课程预约 API 路由。"""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user_id
@@ -10,6 +10,7 @@ from app.schemas.course_booking import (
     CourseBookingCreate,
     CourseBookingResponse,
     CourseLessonItem,
+    CourseVideoCourseListResponse,
     CourseVideoListResponse,
 )
 from app.services.booking_service import BookingNotFoundError
@@ -118,6 +119,23 @@ async def cancel_course_booking(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     except CourseBookingError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.get(
+    "/api/v1/course-bookings/video-courses",
+    response_model=CourseVideoCourseListResponse,
+)
+async def list_purchased_video_courses(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=50),
+    db: AsyncSession = Depends(get_db),
+    user_id=Depends(get_current_user_id),
+) -> CourseVideoCourseListResponse:
+    """查询当前用户已购的线上视频课程（我的-课程视频）。"""
+    service = CourseBookingService()
+    return await service.list_purchased_video_courses(
+        user_id, db, page=page, page_size=page_size
+    )
 
 
 @router.get(

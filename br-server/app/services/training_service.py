@@ -33,10 +33,7 @@ DEFAULT_PAGE_SIZE = 10
 
 
 def _has_in_progress_fixed_schedule() -> Exists:
-    """构造存在性过滤：课程至少有一条进行中（in_progress）的固定班课排课。
-
-    C 端课程列表类查询统一口径：没有进行中固定班课排课的课程不展示。
-    """
+    """构造存在性过滤：课程至少有一条进行中（in_progress）的固定班课排课。"""
     return (
         select(CourseSchedule.id)
         .where(
@@ -48,6 +45,29 @@ def _has_in_progress_fixed_schedule() -> Exists:
         .correlate(Course)
         .exists()
     )
+
+
+def _has_video_lesson() -> Exists:
+    """构造存在性过滤：课程至少有一个已上传视频的课时。"""
+    return (
+        select(CourseLesson.id)
+        .where(
+            CourseLesson.course_id == Course.id,
+            CourseLesson.video_url.isnot(None),
+            CourseLesson.video_url != "",
+        )
+        .correlate(Course)
+        .exists()
+    )
+
+
+def _has_course_sales_entry() -> Exists:
+    """C 端课程可售口径：有进行中固定班课排课，或存在线上视频课时。
+
+    仅有线上视频的课程没有固定班课排课，仍需在列表/热门/相关课程中展示，
+    预约页只允许选择「线上视频」类型。
+    """
+    return or_(_has_in_progress_fixed_schedule(), _has_video_lesson())
 
 
 async def _get_first_schedule_for_courses(
@@ -145,7 +165,12 @@ async def list_training_rooms(
         booked_lesson_map[room_id] = booked_lesson_map.get(room_id, 0) + len(lesson_ids or [])
 
     hot_result = await db.execute(
-        select(Course, CourseSchedule, Teacher)
+        select(
+            Course,
+            CourseSchedule,
+            Teacher,
+            _has_video_lesson().label("has_video"),
+        )
         .outerjoin(
             CourseSchedule,
             and_(
@@ -159,8 +184,8 @@ async def list_training_rooms(
             Course.room_id.in_(room_ids),
             Course.is_hot == True,  # noqa: E712
             Course.status == "active",
-            # 没有进行中固定班课排课的课程不展示为热门课程
-            _has_in_progress_fixed_schedule(),
+            # 没有固定班课排课且没有线上视频的课程不展示为热门课程
+            _has_course_sales_entry(),
         )
         .order_by(Course.room_id.asc(), Course.sort_order.asc(), Course.id.asc())
     )
@@ -168,7 +193,7 @@ async def list_training_rooms(
 
     # Python 分组，每间房最多 3 门热门课程
     hot_by_room: dict[int, list[HotCourseItem]] = {}
-    for course, schedule, teacher in hot_rows:
+    for course, schedule, teacher, has_video in hot_rows:
         if course.room_id not in hot_by_room:
             hot_by_room[course.room_id] = []
         if len(hot_by_room[course.room_id]) < 3:
@@ -184,6 +209,8 @@ async def list_training_rooms(
                     enrollment_count=course.enrollment_count,
                     schedule=schedule.time_slots if schedule else None,
                     start_date=schedule.start_date.isoformat() if schedule and schedule.start_date else None,
+                    has_fixed_schedule=schedule is not None,
+                    has_video=bool(has_video),
                     tags=course.tags or [],
                 )
             )
@@ -223,7 +250,12 @@ async def get_training_room_detail(
 
     # Step 2: 查询该房间下 status=active 的课程，LEFT JOIN course_schedules + teachers
     courses_result = await db.execute(
-        select(Course, CourseSchedule, Teacher)
+        select(
+            Course,
+            CourseSchedule,
+            Teacher,
+            _has_video_lesson().label("has_video"),
+        )
         .outerjoin(
             CourseSchedule,
             and_(
@@ -236,8 +268,8 @@ async def get_training_room_detail(
         .where(
             Course.room_id == room_id,
             Course.status == "active",
-            # 没有进行中固定班课排课的课程不展示（统计口径同步排除）
-            _has_in_progress_fixed_schedule(),
+            # 没有固定班课排课且没有线上视频的课程不展示（统计口径同步排除）
+            _has_course_sales_entry(),
         )
         .order_by(Course.sort_order)
     )
@@ -247,7 +279,7 @@ async def get_training_room_detail(
     courses_data = []
     teachers_map: dict[int, TeacherBrief] = {}
 
-    for course, schedule, teacher in rows:
+    for course, schedule, teacher, has_video in rows:
         teacher_brief = None
         # 未激活（inactive）的老师对 C 端不可见，不计入教师团队与统计
         if teacher and teacher.status != "inactive":
@@ -269,6 +301,8 @@ async def get_training_room_detail(
         course_dict["full_package_price"] = schedule.full_package_price if schedule else None
         course_dict["schedule"] = schedule.time_slots if schedule else None
         course_dict["start_date"] = schedule.start_date.isoformat() if schedule and schedule.start_date else None
+        course_dict["has_fixed_schedule"] = schedule is not None
+        course_dict["has_video"] = bool(has_video)
         courses_data.append(CourseResponse(**course_dict))
 
     # Step 4: 聚合统计
@@ -336,7 +370,7 @@ async def list_courses(
 
     filters = [
         Course.status == "active",
-        _has_in_progress_fixed_schedule(),
+        _has_course_sales_entry(),
     ]
     if category is not None:
         filters.append(Course.category == category)
@@ -358,7 +392,13 @@ async def list_courses(
     total = count_result.scalar_one()
 
     result = await db.execute(
-        select(Course, StudyRoom.name.label("room_name"), CourseSchedule, Teacher)
+        select(
+            Course,
+            StudyRoom.name.label("room_name"),
+            CourseSchedule,
+            Teacher,
+            _has_video_lesson().label("has_video"),
+        )
         .join(StudyRoom, Course.room_id == StudyRoom.id)
         .outerjoin(
             CourseSchedule,
@@ -377,7 +417,7 @@ async def list_courses(
     rows = result.all()
 
     items = []
-    for course, room_name, schedule, teacher in rows:
+    for course, room_name, schedule, teacher, has_video in rows:
         course_data = {c.name: getattr(course, c.name) for c in course.__table__.columns}
         course_data["room_name"] = room_name
         course_data["teacher"] = TeacherResponse.model_validate(teacher) if teacher else None
@@ -386,6 +426,8 @@ async def list_courses(
         course_data["full_package_price"] = schedule.full_package_price if schedule else None
         course_data["schedule"] = schedule.time_slots if schedule else None
         course_data["start_date"] = schedule.start_date.isoformat() if schedule and schedule.start_date else None
+        course_data["has_fixed_schedule"] = schedule is not None
+        course_data["has_video"] = bool(has_video)
         items.append(CourseResponse(**course_data))
 
     return CourseListResponse(
@@ -433,7 +475,11 @@ async def get_course_detail(
 
     # Step 3: 相关课程（同分类，排除当前课程，最多 6 门）
     related_result = await db.execute(
-        select(Course, CourseSchedule)
+        select(
+            Course,
+            CourseSchedule,
+            _has_video_lesson().label("has_video"),
+        )
         .outerjoin(
             CourseSchedule,
             and_(
@@ -446,20 +492,22 @@ async def get_course_detail(
             Course.category == course.category,
             Course.id != course_id,
             Course.status == "active",
-            # 没有进行中固定班课排课的课程不展示为相关课程
-            _has_in_progress_fixed_schedule(),
+            # 没有固定班课排课且没有线上视频的课程不展示为相关课程
+            _has_course_sales_entry(),
         )
         .order_by(Course.sort_order.asc())
         .limit(6)
     )
     related_courses = []
-    for c, sched in related_result.all():
+    for c, sched, has_video in related_result.all():
         related_courses.append(
             RelatedCourseItem(
                 id=c.id,
                 name=c.name,
                 cover_image=c.cover_image,
                 price=sched.price if sched else 0,
+                has_fixed_schedule=sched is not None,
+                has_video=bool(has_video),
             )
         )
 
@@ -490,6 +538,8 @@ async def get_course_detail(
         enrollment_count=course.enrollment_count,
         schedule=schedule.time_slots if schedule else None,
         start_date=schedule.start_date.isoformat() if schedule and schedule.start_date else None,
+        has_fixed_schedule=schedule is not None,
+        has_video=any(bool(getattr(lesson, "video_url", None)) for lesson in lessons),
         tags=course.tags or [],
         status=course.status,
         is_hot=course.is_hot,

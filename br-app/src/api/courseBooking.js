@@ -33,6 +33,14 @@ export function getBookedLessonVideos(bookingId) {
   return get(`/api/v1/course-bookings/${bookingId}/videos`)
 }
 
+/**
+ * 获取已购的线上视频课程列表
+ * @param {Object} params - { page, page_size }
+ */
+export function getPurchasedVideoCourses(params) {
+  return get('/api/v1/course-bookings/video-courses', params)
+}
+
 
 /**
  * 取消课程预约

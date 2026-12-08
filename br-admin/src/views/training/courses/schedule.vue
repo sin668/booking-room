@@ -42,7 +42,20 @@
 
     <!-- 下部分：新增/编辑排课 -->
     <div ref="formCardRef" class="max-w-3xl mx-auto w-full">
-      <n-form ref="formRef" :model="formValues" :rules="formRules" label-placement="top">
+      <!-- 表单标题与操作 -->
+      <n-card :bordered="false" class="shadow-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-semibold m-0">{{ editingId ? '编辑排课' : '新增排课' }}</h2>
+          <n-space>
+            <n-button @click="cancelEdit">取消</n-button>
+            <n-button type="primary" :loading="saving" @click="handleSave">
+              <template #icon><n-icon><SaveOutlined /></n-icon></template>
+              保存
+            </n-button>
+          </n-space>
+        </div>
+      </n-card>
+      <n-form ref="formRef" :model="formValues" :rules="formRules" label-placement="top" class="mt-4">
         <!-- 基本信息 -->
         <n-card :bordered="false" class="shadow-sm schedule-section">
           <template #header>
@@ -268,14 +281,6 @@
           </n-list>
           <n-empty v-else description="请先选择开始日期和上课时间段" />
         </n-card>
-
-        <!-- 操作按钮 -->
-        <div class="flex justify-end gap-3 mt-4">
-          <n-button v-if="editingId" @click="cancelEdit">取消编辑</n-button>
-          <n-button type="primary" :loading="saving" @click="handleSave">
-            {{ editingId ? '更新' : '保存' }}
-          </n-button>
-        </div>
       </n-form>
     </div>
   </n-flex>
@@ -291,6 +296,7 @@
     InfoCircleOutlined,
     CalendarOutlined,
     UnorderedListOutlined,
+    SaveOutlined,
   } from '@vicons/antd';
   import { TimeOutline, AddOutline, CloseOutline } from '@vicons/ionicons5';
   import { BOOKING_STATUS_TAGS } from '@/views/business/shared/options';

@@ -485,8 +485,13 @@ async def list_bookings(
                 if s.course_id not in schedule_by_course:
                     schedule_by_course[s.course_id] = s
             
-            # 查询教师信息
+            # 查询教师信息（含订单自身记录的老师：1V1 定制确认前无排课记录）
             teacher_ids = {s.teacher_id for s in schedule_list if s.teacher_id is not None}
+            teacher_ids |= {
+                b.teacher_id
+                for b in bookings
+                if getattr(b, "teacher_id", None) is not None
+            }
             if teacher_ids:
                 teachers_result = await db.execute(select(Teacher).where(Teacher.id.in_(teacher_ids)))
                 teacher_map = {t.id: {"name": t.name, "avatar": t.avatar} for t in teachers_result.scalars().all()}
@@ -630,8 +635,10 @@ async def list_bookings(
             resp.highlighted_lesson_id = getattr(b, "highlighted_lesson_id", None)
             # 订单课时类型（fixed 固定班课 / custom 1V1 定制），前端据此展示"定制"标签
             resp.schedule_type = getattr(b, "schedule_type", None)
-            # 设置教师信息
-            teacher_id = sched.teacher_id if sched else None
+            # 设置教师信息：优先订单记录的老师（1V1 定制确认前排课尚未创建）
+            teacher_id = getattr(b, "teacher_id", None) or (
+                sched.teacher_id if sched else None
+            )
             if teacher_id and teacher_id in teacher_map:
                 teacher_info = teacher_map[teacher_id]
                 resp.teacher_name = teacher_info["name"]
@@ -693,13 +700,18 @@ async def _attach_course_booking_detail(
             start_d = booking.date
         resp.start_date = start_d.isoformat() if start_d else None
         resp.end_date = schedule.end_date.isoformat() if schedule.end_date else None
-        if schedule.teacher_id:
-            teacher = (
-                await db.execute(select(Teacher).where(Teacher.id == schedule.teacher_id))
-            ).scalar_one_or_none()
-            if teacher is not None:
-                resp.teacher_name = teacher.name
-                resp.teacher_avatar = teacher.avatar
+
+    # 教师：优先订单记录的老师（1V1 定制确认前尚无定制排课）
+    teacher_id = getattr(booking, "teacher_id", None) or (
+        schedule.teacher_id if schedule is not None else None
+    )
+    if resp.schedule_type != "video" and teacher_id:
+        teacher = (
+            await db.execute(select(Teacher).where(Teacher.id == teacher_id))
+        ).scalar_one_or_none()
+        if teacher is not None:
+            resp.teacher_name = teacher.name
+            resp.teacher_avatar = teacher.avatar
 
     lesson_ids = list(booking.lesson_ids or [])
     if lesson_ids:

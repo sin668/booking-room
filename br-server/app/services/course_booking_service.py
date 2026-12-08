@@ -529,9 +529,10 @@ class CourseBookingService:
                     booking_date=booking_date, time_slot=data.time_slot
                 )
 
-        # 授课老师取自课程排课记录（course_schedules.teacher_id），线上视频无排课
+        # 授课老师取自课程排课记录（course_schedules.teacher_id），线上视频无排课；
+        # 1V1 定制沿用预约页展示的课程老师，管理员确认建定制排课时直接带过去
         booking_teacher_id = None
-        if data.booking_type == "fixed":
+        if data.booking_type in ("fixed", "custom"):
             if isinstance(schedule, dict):
                 booking_teacher_id = schedule.get("teacher_id")
             elif schedule is not None:

@@ -384,3 +384,46 @@ class TestFixedBookingStartDateAndTimeSlots:
         assert booking.status == "in_progress"
         assert booking.date == today
         assert booking.time_slots == '[{"weekday": 5, "time_slot": "08:00-10:00"}]'
+
+
+class TestCustomBookingTeacher:
+    """1V1 定制下单：授课老师沿用课程固定班课排课的老师。"""
+
+    async def _setup_custom_course(self, db_session: AsyncSession) -> None:
+        db_session.add(StudyRoom(id=1, name="Room", address="Addr", status="open"))
+        db_session.add(User(
+            id=USER_ID, phone="18800000002", nickname="Custom User",
+            password_hash="hash", balance=Decimal("1000.00"),
+        ))
+        db_session.add(Course(id=1, room_id=1, name="定制课程", category="training", status="active"))
+        db_session.add(Teacher(id=1, name="张老师"))
+        db_session.add(CourseSchedule(
+            id=1, course_id=1, teacher_id=1,
+            start_date=datetime.now(ZoneInfo("Asia/Shanghai")).date(),
+            time_slots='[{"weekday": 5, "time_slot": "08:00-10:00"}]',
+            price=Decimal("80.00"), custom_price=Decimal("200.00"), schedule_type="fixed",
+        ))
+        db_session.add(CourseLesson(id=1, course_id=1, title="第1课", sort_order=1))
+        await db_session.flush()
+
+    @pytest.mark.asyncio
+    async def test_custom_booking_carries_schedule_teacher(self, db_session: AsyncSession):
+        """定制订单应记录课程排课老师，管理员确认建定制排课时可带过去。"""
+        await self._setup_custom_course(db_session)
+
+        result = await CourseBookingService().create_course_booking(
+            USER_ID,
+            CourseBookingCreate(
+                course_id=1, booking_type="custom", lesson_ids=[1],
+                schedule_type="custom", payment_method="balance",
+                start_date="2026-12-12", time_slot="15:10-17:10",
+            ),
+            db_session,
+        )
+        booking = (
+            await db_session.execute(select(Booking).where(Booking.id == result.booking_id))
+        ).scalar_one()
+
+        assert booking.status == "pending_confirm"
+        assert booking.teacher_id == 1
+        assert booking.schedule_id is None

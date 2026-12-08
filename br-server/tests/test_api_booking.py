@@ -1464,3 +1464,48 @@ class TestCancelBooking:
         assert Decimal(item["penalty_amount"]) == Decimal("0.00")
         assert Decimal(item["cancel_penalty_amount"]) == Decimal("20.00")
         assert Decimal(item["cancel_refund_amount"]) == Decimal("80.00")
+
+
+class TestCourseOrderTeacherDisplay:
+    """课程订单老师展示：1V1 定制确认前无定制排课，也应展示下单时携带的老师。"""
+
+    @pytest.mark.asyncio
+    async def test_custom_order_list_shows_booking_teacher(
+        self, auth_client: AsyncClient, db_session: AsyncSession, seed_room_seat
+    ):
+        room = seed_room_seat["room"]
+        teacher = Teacher(name="张老师")
+        db_session.add(teacher)
+        await db_session.flush()
+
+        course = Course(room_id=room.id, name="公务员行测精讲", category="civil_service")
+        db_session.add(course)
+        await db_session.flush()
+
+        booking = Booking(
+            seat_id=None,
+            user_id=str(USER_ID),
+            room_id=room.id,
+            date=date(2026, 12, 12),
+            start_time=time(15, 10),
+            end_time=time(17, 10),
+            status="pending_confirm",
+            total_price=Decimal("90.00"),
+            booking_type="course",
+            course_id=course.id,
+            lesson_ids=[],
+            schedule_type="custom",
+            teacher_id=teacher.id,
+        )
+        db_session.add(booking)
+        await db_session.flush()
+
+        resp = await auth_client.get("/api/v1/bookings")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["total"] == 1
+        assert data["items"][0]["teacher_name"] == "张老师"
+
+        detail = await auth_client.get(f"/api/v1/bookings/{booking.id}")
+        assert detail.status_code == 200
+        assert detail.json()["teacher_name"] == "张老师"

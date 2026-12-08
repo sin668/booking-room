@@ -979,6 +979,7 @@ def _build_admin_booking_response(
         booking_type=booking.booking_type,
         schedule_type=getattr(booking, "schedule_type", None),
         time_slots=getattr(booking, "time_slots", None),
+        course_id=getattr(booking, "course_id", None),
         course_name=course_name,
         lesson_titles=lesson_titles,
         created_at=booking.created_at,

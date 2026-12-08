@@ -141,6 +141,47 @@ class TestAdminListBookings:
         assert detail.status_code == 200
         assert detail.json()["seat"] is None
 
+    @pytest.mark.asyncio
+    async def test_list_returns_course_id_for_course_booking(
+        self, client: AsyncClient, seed_data, db_session: AsyncSession
+    ):
+        """课程订单列表返回 course_id，供后台按订单课程打开排课弹窗。"""
+        from datetime import time
+
+        from app.models.course import Course
+
+        db_session.add(
+            Course(id=10, room_id=1, name="公务员行测精讲", category="civil_service", status="active")
+        )
+        await db_session.flush()
+        db_session.add(
+            Booking(
+                id=4,
+                seat_id=None,
+                user_id="11111111-1111-1111-1111-111111111111",
+                room_id=1,
+                date=date.today(),
+                start_time=time(10, 0),
+                end_time=time(12, 0),
+                status="pending_start",
+                total_price=Decimal("90.00"),
+                booking_type="course",
+                course_id=10,
+                schedule_type="custom",
+            )
+        )
+        await db_session.flush()
+
+        resp = await client.get("/api/v1/admin/bookings")
+        assert resp.status_code == 200
+        item = [item for item in resp.json()["items"] if item["id"] == 4][0]
+        assert item["course_id"] == 10
+        assert item["course_name"] == "公务员行测精讲"
+
+        detail = await client.get("/api/v1/admin/bookings/4")
+        assert detail.status_code == 200
+        assert detail.json()["course_id"] == 10
+
 
 class TestAdminGetBooking:
     @pytest.mark.asyncio

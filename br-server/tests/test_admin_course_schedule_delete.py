@@ -23,6 +23,7 @@ from app.models.course_schedule import CourseSchedule
 from app.models.lesson_schedule import LessonSchedule
 from app.models.study_room import StudyRoom
 from app.models.teacher import Teacher
+from app.schemas.admin_course import CourseScheduleUpdate
 from app.services.admin_course_service import AdminCourseService
 
 USER_ID = uuid.UUID("11111111-1111-1111-1111-111111111111")
@@ -182,3 +183,21 @@ async def test_delete_schedule_not_found(db_session):
     result = await AdminCourseService().delete_schedule(db_session, 999)
 
     assert result == "not_found"
+
+
+@pytest.mark.asyncio
+async def test_update_schedule_syncs_bound_booking_time_slots(db_session):
+    """排课更新上课时间段时，绑定该排课的订单时段同步更新（后台列表/C 端订单展示）。"""
+    _seed_schedule(db_session, 1)
+    booking = _make_booking(db_session, 1, schedule_id=1, status="pending_start")
+    booking.time_slots = '[{"weekday": 3, "time_slot": "10:00-12:00"}]'
+    await db_session.flush()
+
+    new_slots = '[{"weekday": 1, "time_slot": "16:00-18:00"}, {"weekday": 6, "time_slot": "12:00-14:00"}]'
+    result = await AdminCourseService().update_schedule(
+        db_session, 1, CourseScheduleUpdate(time_slots=new_slots)
+    )
+
+    assert result is not None
+    refreshed = (await db_session.execute(select(Booking).where(Booking.id == 1))).scalar_one()
+    assert refreshed.time_slots == new_slots

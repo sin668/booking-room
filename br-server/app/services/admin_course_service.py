@@ -514,6 +514,13 @@ class AdminCourseService:
             schedule.start_date = date.fromisoformat(data.start_date) if data.start_date else None
         if data.time_slots is not None:
             schedule.time_slots = data.time_slots
+            # 订单创建时复制了排课时段用于展示（后台预约列表、C 端订单上课时间），
+            # 排课更新后同步已绑定订单，避免继续显示旧时段
+            await db.execute(
+                update(Booking)
+                .where(Booking.schedule_id == schedule.id)
+                .values(time_slots=data.time_slots)
+            )
         if data.price is not None:
             schedule.price = data.price
         if data.custom_price is not None:

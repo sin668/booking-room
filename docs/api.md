@@ -1476,6 +1476,157 @@ HTTP 429 用户名修改冷却中：
 
 ---
 
+### GET /api/v1/courses/{course_id}/lessons
+
+获取课程详情、课时列表与排课定价信息，用于预约页与确认订单页。需登录。
+
+**路径参数：**
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| course_id | integer | 是 | 课程 ID |
+
+**响应 200：**
+```json
+{
+  "course": {
+    "id": 1,
+    "name": "考研政治冲刺班",
+    "price": "80.00",
+    "custom_price": "120.00",
+    "full_package_price": "720.00",
+    "full_custom_price": "1080.00",
+    "schedule": "周六 09:00-11:00",
+    "teacher": { "id": 1, "name": "李明华", "available_time_slots": [] }
+  },
+  "lessons": [
+    {
+      "id": 11,
+      "title": "第1讲 马克思主义基本原理",
+      "duration_minutes": 120,
+      "price": "25.50",
+      "has_video": true,
+      "sort_order": 1,
+      "is_free_preview": false
+    }
+  ],
+  "total_lessons_count": 8,
+  "schedule": {
+    "id": 3,
+    "start_date": "2026-12-15",
+    "lesson_schedules": [
+      { "lesson_id": 11, "lesson_date": "2026-12-15", "lesson_time_slot": "09:00-11:00" }
+    ]
+  }
+}
+```
+
+课时项新增字段：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| lessons[].price | decimal \| null | 课时费用（线上视频按课时累加计价） |
+| lessons[].has_video | boolean | 是否已上传课时视频；公开展示不返回 `video_url` |
+
+**错误响应：**
+
+| 状态码 | 说明 |
+|--------|------|
+| 404 | 课程不存在 |
+
+---
+
+### POST /api/v1/course-bookings
+
+创建课程预约订单。需登录。
+
+**请求体：**
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| course_id | integer | 是 | 课程 ID |
+| booking_type | string | 是 | 预约类型：`fixed` / `custom` / `video` |
+| lesson_ids | integer[] | 是 | 所选课时 ID，至少 1 个 |
+| schedule_type | string | 是 | 上课时间类型：`fixed` / `custom` / `video` |
+| payment_method | string | 是 | `balance` / `wechat` |
+| coupon_id | integer | 否 | 优惠券 ID |
+| points_used | integer | 否 | 使用积分，默认 0 |
+| start_date | string | 否 | 1V1 定制上课日期，格式 `YYYY-MM-DD` |
+| time_slot | string | 否 | 1V1 定制上课时间段，如 `09:00-11:00` |
+
+**线上视频类型规则：**
+- 所选课时必须全部已上传视频，否则返回 400
+- 按各课时 `price` 累加计价，不参与全套优惠，不生成排课记录
+- 订单落库为 `booking_type='course'`、`schedule_type='video'`，无排课、老师与上课时间
+- 余额支付直接生成 `completed`（已完成）订单；微信支付先 `pending_start`，支付回调后置为 `completed`
+
+**响应 201：**
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| booking_id | integer | 订单 ID |
+| course_name | string | 课程名称 |
+| lesson_count | integer | 课时数 |
+| lesson_titles | string[] | 课时标题 |
+| original_price | float | 原价 |
+| discount_amount | float | 优惠金额 |
+| points_used | integer | 使用积分 |
+| points_discount | float | 积分抵扣金额 |
+| total_price | float | 实付金额 |
+| payment_status | string | 支付状态 |
+| payment_method | string | 支付方式 |
+| booking_type | string | 预约类型 |
+| schedule_type | string \| null | 上课时间类型 |
+| payment_params | object \| null | 微信支付参数（`payment_method=wechat` 时返回） |
+
+**错误响应：**
+
+| 状态码 | 说明 |
+|--------|------|
+| 400 | 课时无效 / 线上视频课时缺少视频 / 优惠券或积分不可用 |
+| 402 | 余额不足 |
+| 404 | 课程不存在 |
+
+---
+
+### GET /api/v1/course-bookings/{booking_id}/videos
+
+获取线上视频订单已购课时的视频列表。需登录，仅订单所属用户可访问。
+
+**路径参数：**
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| booking_id | integer | 是 | 课程预约订单 ID |
+
+**响应 200：**
+```json
+{
+  "booking_id": 1001,
+  "course_name": "考研政治冲刺班",
+  "lessons": [
+    {
+      "lesson_id": 11,
+      "title": "第1讲 马克思主义基本原理",
+      "video_url": "https://cdn.example.com/videos/course-video/2026/12/08/a1b2c3.mp4",
+      "sort_order": 1,
+      "price": "25.50"
+    }
+  ]
+}
+```
+
+课时按订单 `lesson_ids` 原序返回，仅包含已上传视频的课时。
+
+**错误响应：**
+
+| 状态码 | 说明 |
+|--------|------|
+| 400 | 非线上视频订单 / 订单未支付 |
+| 404 | 订单不存在或不属于当前用户 |
+
+---
+
 ## 四、管理端 - 活动管理
 
 所有管理端接口需要通过 `X-Admin-Token` header 传递管理员 Token。
@@ -1815,6 +1966,38 @@ HTTP 429 用户名修改冷却中：
 - 403: 缺少 `upload:create` 权限
 - 422: 缺少文件 / scope 不受支持 / 仅支持图片文件 / 文件大小超过当前 scope 限制
 - 503: 图片上传服务暂不可用，例如 OSS 必填配置缺失或 OSS 上传失败
+
+### POST /api/v1/admin/upload/video
+
+管理端上传课时视频文件。服务端校验视频后上传到阿里 OSS，对象 key 使用 `videos/course-video/YYYY/MM/DD/{uuid}.{ext}`。
+
+**认证：** Bearer 管理员 Token；兼容 legacy `X-Admin-Token`；必须具备 `upload:create` 权限。
+
+**请求：** `multipart/form-data`
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| file | File | 是 | 视频文件 |
+
+**限制：**
+- 支持格式：`.mp4`、`.mov`、`.webm`，并校验文件头与 content-type
+- 单文件最大 500MB
+
+**响应 200：**
+```json
+{
+  "url": "https://cdn.example.com/videos/course-video/2026/12/08/a1b2c3d4e5f6.mp4",
+  "object_key": "videos/course-video/2026/12/08/a1b2c3d4e5f6.mp4",
+  "size": 12345678,
+  "content_type": "video/mp4"
+}
+```
+
+**错误码：**
+- 401: 管理员凭证无效
+- 403: 缺少 `upload:create` 权限
+- 422: 缺少文件 / 格式不支持 / 非视频文件 / 文件大小超过 500MB
+- 503: 视频上传服务暂不可用，例如 OSS 必填配置缺失或 OSS 上传失败
 
 ### POST /api/v1/upload/image
 

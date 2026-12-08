@@ -84,6 +84,8 @@ export interface LessonItem {
   title: string;
   description?: string | null;
   duration_minutes?: number | null;
+  price?: number | null;
+  video_url?: string | null;
   sort_order: number;
   is_free_preview: boolean;
   // 排课后端计算字段（仅在 course_lessons 随 schedule 返回时有值）
@@ -95,6 +97,8 @@ export interface LessonCreateParams {
   title: string;
   description?: string | null;
   duration_minutes?: number | null;
+  price?: number | null;
+  video_url?: string | null;
   sort_order?: number;
   is_free_preview?: boolean;
 }
@@ -103,6 +107,8 @@ export interface LessonUpdateParams {
   title?: string;
   description?: string | null;
   duration_minutes?: number | null;
+  price?: number | null;
+  video_url?: string | null;
   sort_order?: number;
   is_free_preview?: boolean;
 }

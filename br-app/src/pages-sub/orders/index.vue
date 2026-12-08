@@ -103,7 +103,7 @@
           <!-- Course info (course booking) -->
           <template v-else>
             <!-- Teacher row -->
-            <view class="card-info-row">
+            <view v-if="!isVideoCourse(order)" class="card-info-row">
               <view class="info-icon teacher-icon">
                 <image
                   v-if="order.teacher_avatar"
@@ -248,11 +248,18 @@
               <text class="action-btn-text">去评价</text>
             </view>
             <view
-              v-if="order.status === 'completed'"
+              v-if="order.status === 'completed' && !isVideoCourse(order)"
               class="action-btn"
               @tap="rebook(order)"
             >
               <text class="action-btn-text">再来一单</text>
+            </view>
+            <view
+              v-if="order.status === 'completed' && isVideoCourse(order)"
+              class="action-btn"
+              @tap="openVideo(order)"
+            >
+              <text class="action-btn-text">查看视频</text>
             </view>
             <view
               v-if="order.status === 'cancelled'"
@@ -359,6 +366,10 @@ export default {
     },
 
     endDateText(order) {
+      if (this.isVideoCourse(order)) {
+        const date = String(order?.end_date || '').slice(0, 10)
+        return date ? `于 ${date} 订购` : ''
+      }
       return formatCourseEndDate(order?.end_date)
     },
 
@@ -462,6 +473,16 @@ export default {
 
     isCourseBooking(order) {
       return order.booking_type === 'course'
+    },
+
+    isVideoCourse(order) {
+      return order?.booking_type === 'course' && order?.schedule_type === 'video'
+    },
+
+    openVideo(order) {
+      uni.navigateTo({
+        url: `/pages/training/course-video?booking_id=${order.id}`,
+      })
     },
 
     courseInfoText(order) {

@@ -27,3 +27,12 @@ export function uploadImage(file: File, scope: UploadScope = 'common') {
     meta: adminMeta,
   });
 }
+
+export function uploadVideo(file: File) {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  return Alova.Post<UploadResult>('/v1/admin/upload/video', formData, {
+    meta: adminMeta,
+  });
+}

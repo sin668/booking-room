@@ -1,5 +1,7 @@
 """课程预约相关 Schema。"""
 
+from decimal import Decimal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -10,6 +12,8 @@ class CourseLessonItem(BaseModel):
     title: str
     description: str | None = None
     duration_minutes: int | None = None
+    price: Decimal | None = None
+    has_video: bool = False
     sort_order: int
     is_free_preview: bool = False
 
@@ -20,9 +24,9 @@ class CourseBookingCreate(BaseModel):
     """课程预约创建请求。"""
 
     course_id: int
-    booking_type: str = Field(..., pattern="^(fixed|custom)$")
+    booking_type: str = Field(..., pattern="^(fixed|custom|video)$")
     lesson_ids: list[int] = Field(..., min_length=1)
-    schedule_type: str = Field(..., pattern="^(fixed|custom)$")
+    schedule_type: str = Field(..., pattern="^(fixed|custom|video)$")
     points_used: int = 0
     payment_method: str = Field(..., pattern="^(balance|wechat)$")
     coupon_id: int | None = None
@@ -48,3 +52,22 @@ class CourseBookingResponse(BaseModel):
     booking_type: str
     schedule_type: str | None = None
     payment_params: dict | None = None
+
+
+class CourseVideoLessonItem(BaseModel):
+    """已购线上视频课时。"""
+
+    lesson_id: int
+    title: str
+    video_url: str
+    sort_order: int
+    price: Decimal | None = None
+
+
+class CourseVideoListResponse(BaseModel):
+    """已购线上视频列表。"""
+
+    booking_id: int
+    course_name: str | None = None
+    lessons: list[CourseVideoLessonItem]
+

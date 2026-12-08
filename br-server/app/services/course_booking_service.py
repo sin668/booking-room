@@ -365,6 +365,18 @@ class CourseBookingService:
         ]
         lesson_titles = [lesson.title for lesson in selected_lessons]
 
+        # 线上视频：所选课时必须都已上传视频
+        if data.booking_type == "video":
+            missing_video = [
+                lesson.title
+                for lesson in selected_lessons
+                if not getattr(lesson, "video_url", None)
+            ]
+            if missing_video:
+                raise LessonValidationError(
+                    f"所选课时缺少视频: {missing_video}"
+                )
+
         # 3. 计算价格（排除试听课时）
         #    试听课时 (is_free_preview=True) 费用为 ¥0，不计入支付金额
         free_preview_ids = {
@@ -379,6 +391,22 @@ class CourseBookingService:
                 "discount_amount": Decimal("0"),
                 "unit_price": Decimal("0"),
                 "total_price": Decimal("0"),
+            }
+        elif data.booking_type == "video":
+            # 线上视频按各课时费用累加，不参与全套优惠
+            video_total = sum(
+                (
+                    Decimal(str(lesson.price))
+                    for lesson in selected_lessons
+                    if lesson.id in set(paid_lesson_ids) and lesson.price is not None
+                ),
+                Decimal("0"),
+            )
+            price_info = {
+                "original_price": video_total.quantize(Decimal("0.01")),
+                "discount_amount": Decimal("0"),
+                "unit_price": Decimal("0"),
+                "total_price": video_total.quantize(Decimal("0.01")),
             }
         else:
             price_info = self.calculate_price(
@@ -427,12 +455,13 @@ class CourseBookingService:
 
         # 6. 根据预约类型和开课日期判断订单状态（开课日期统一取已预约第一课时日期）
         #    1V1私人定制(custom) → pending_confirm（待确认），需管理员确认
+        #    线上视频(video)：余额支付直接已完成，微信支付待支付、回调后置为已完成
         #    固定班课(fixed):
         #      第一课时日期 <= 今天 → confirmed（进行中）
         #      第一课时日期 > 今天  → pending（待开始）
         today = datetime.now(CHINA_TIMEZONE).date()
         first_lesson_date = None
-        if data.booking_type != "custom" and isinstance(schedule, dict):
+        if data.booking_type == "fixed" and isinstance(schedule, dict):
             # 从排课的课时列表中取已预约第一课时的日期（不修改排课表记录）
             selected_lesson_id_set = set(data.lesson_ids)
             for ls in schedule.get("lesson_schedules") or []:
@@ -442,6 +471,12 @@ class CourseBookingService:
 
         if data.booking_type == "custom":
             initial_status = BookingStatus.PENDING_CONFIRM.value
+        elif data.booking_type == "video":
+            initial_status = (
+                BookingStatus.COMPLETED.value
+                if balance_payment
+                else BookingStatus.PENDING_START.value
+            )
         else:
             initial_status = resolve_course_status(
                 today=today, first_lesson_date=first_lesson_date
@@ -456,7 +491,7 @@ class CourseBookingService:
         booking_start_time = datetime.now(CHINA_TIMEZONE).time()
         booking_end_time = datetime.now(CHINA_TIMEZONE).time()
         booking_time_slots = None
-        if data.booking_type != "custom":
+        if data.booking_type == "fixed":
             # 固定班课：预约日期取已预约第一课时日期（与开课日期口径一致），
             # 时段复制排课记录的 time_slots，供管理端按"周几 HH:MM-HH:MM"格式展示；
             # 不更新 course_schedules / lesson_schedules 表记录
@@ -493,17 +528,18 @@ class CourseBookingService:
                     booking_date=booking_date, time_slot=data.time_slot
                 )
 
-        # 授课老师取自课程排课记录（course_schedules.teacher_id）
+        # 授课老师取自课程排课记录（course_schedules.teacher_id），线上视频无排课
         booking_teacher_id = None
-        if isinstance(schedule, dict):
-            booking_teacher_id = schedule.get("teacher_id")
-        elif schedule is not None:
-            booking_teacher_id = getattr(schedule, "teacher_id", None)
+        if data.booking_type == "fixed":
+            if isinstance(schedule, dict):
+                booking_teacher_id = schedule.get("teacher_id")
+            elif schedule is not None:
+                booking_teacher_id = getattr(schedule, "teacher_id", None)
 
         # 固定班课订单直接关联当前排课记录（定制订单在管理员确认创建定制排课后关联），
-        # 用于按订单维度隔离课时数据，支持同一课程下多个订单并存
+        # 用于按订单维度隔离课时数据，支持同一课程下多个订单并存；线上视频无排课
         booking_schedule_id = None
-        if data.booking_type != "custom":
+        if data.booking_type == "fixed":
             if isinstance(schedule, dict):
                 booking_schedule_id = schedule.get("id")
             elif schedule is not None:
@@ -716,6 +752,68 @@ class CourseBookingService:
             "status": "cancelled",
             "refund_amount": float(refund_amount),
         }
+
+    async def get_purchased_videos(
+        self,
+        booking_id: int,
+        user_id: uuid.UUID,
+        db: AsyncSession,
+    ):
+        """查询线上视频订单的已购课时视频。
+
+        仅订单归属用户、订单类型为 video 且已支付时返回，课时按 lesson_ids 原序。
+        """
+        from app.services.booking_service import BookingNotFoundError
+
+        result = await db.execute(
+            select(Booking).where(
+                Booking.id == booking_id,
+                Booking.user_id == str(user_id),
+            )
+        )
+        booking = result.scalar_one_or_none()
+        if booking is None:
+            raise BookingNotFoundError("预约不存在")
+
+        if getattr(booking, "schedule_type", None) != "video":
+            raise CourseBookingError("该订单不是线上视频课程")
+        if booking.payment_status != "paid":
+            raise CourseBookingError("订单尚未支付")
+
+        lesson_ids = list(booking.lesson_ids or [])
+        lesson_map: dict[int, CourseLesson] = {}
+        if lesson_ids:
+            lessons_result = await db.execute(
+                select(CourseLesson).where(CourseLesson.id.in_(lesson_ids))
+            )
+            lesson_map = {lesson.id: lesson for lesson in lessons_result.scalars().all()}
+
+        course_name = None
+        if booking.course_id:
+            course_name = (
+                await db.execute(select(Course.name).where(Course.id == booking.course_id))
+            ).scalar_one_or_none()
+
+        from app.schemas.course_booking import (
+            CourseVideoLessonItem,
+            CourseVideoListResponse,
+        )
+
+        return CourseVideoListResponse(
+            booking_id=booking.id,
+            course_name=course_name,
+            lessons=[
+                CourseVideoLessonItem(
+                    lesson_id=lesson.id,
+                    title=lesson.title,
+                    video_url=lesson.video_url,
+                    sort_order=lesson.sort_order,
+                    price=lesson.price,
+                )
+                for lid in lesson_ids
+                if (lesson := lesson_map.get(lid)) is not None and lesson.video_url
+            ],
+        )
 
     async def _save_custom_schedule(
         self, db: AsyncSession, course_id: int, start_date: str | None, time_slot: str | None

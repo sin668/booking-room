@@ -568,7 +568,11 @@ async def list_bookings(
                 lesson_map[b.id] = list(lessons_result.scalars().all())
 
             # Fallback: 当 lesson_schedules 中间表无记录或过滤后为空时，构建基本条目
-            if not lesson_schedule_map.get(b.id):
+            # 线上视频订单没有排课课时，保持空列表
+            if (
+                getattr(b, "schedule_type", None) != "video"
+                and not lesson_schedule_map.get(b.id)
+            ):
                 fallback_titles = lesson_map.get(b.id, [])
                 lesson_schedule_map[b.id] = [
                     LessonScheduleBrief(
@@ -593,6 +597,16 @@ async def list_bookings(
             resp.course_id = b.course_id
             resp.course_name = course_map.get(b.course_id) if b.course_id else None
             resp.lesson_titles = lesson_map.get(b.id)
+            if getattr(b, "schedule_type", None) == "video":
+                # 线上视频订单未绑定排课：不展示上课时间，结课日期即下单日期
+                resp.schedule = None
+                resp.start_date = None
+                resp.end_date = b.date.isoformat() if b.date else None
+                resp.started = None
+                resp.lesson_schedules = []
+                resp.schedule_type = "video"
+                items.append(resp)
+                continue
             # 排课信息优先取订单绑定的 schedule_id，避免同课程多排课（含进行中/已结课旧班）
             # 的开课日期、每周时段、老师串入展示；旧订单无 schedule_id 时回退最早创建的排课
             bound_schedule_id = getattr(b, "schedule_id", None)
@@ -653,13 +667,13 @@ async def _attach_course_booking_detail(
         ).scalar_one_or_none()
 
     schedule = None
-    if getattr(booking, "schedule_id", None):
+    if resp.schedule_type != "video" and getattr(booking, "schedule_id", None):
         schedule = (
             await db.execute(
                 select(CourseSchedule).where(CourseSchedule.id == booking.schedule_id)
             )
         ).scalar_one_or_none()
-    if schedule is None and booking.course_id:
+    if resp.schedule_type != "video" and schedule is None and booking.course_id:
         schedule = (
             await db.execute(
                 select(CourseSchedule)
@@ -668,7 +682,11 @@ async def _attach_course_booking_detail(
             )
         ).scalars().first()
 
-    if schedule is not None:
+    if resp.schedule_type == "video":
+        # 线上视频订单未绑定排课：不展示上课时间，结课日期即下单日期
+        resp.end_date = booking.date.isoformat() if booking.date else None
+        resp.lesson_schedules = []
+    elif schedule is not None:
         resp.schedule = schedule.time_slots
         start_d = schedule.start_date
         if resp.schedule_type == "custom" and getattr(booking, "date", None):

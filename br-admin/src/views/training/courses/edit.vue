@@ -180,6 +180,41 @@
               <n-text v-else depth="3" class="text-xs flex-shrink-0" style="width: 140px; text-align: center">
                 {{ lesson.duration_minutes ? `${lesson.duration_minutes}分钟` : '-' }}
               </n-text>
+              <div v-if="lesson._editable" class="flex items-center gap-1" style="width: 120px; flex-shrink: 0">
+                <n-input-number
+                  v-model:value="lesson.price"
+                  placeholder="费用"
+                  :min="0"
+                  :precision="2"
+                  style="width: 84px"
+                  size="small"
+                />
+                <n-text depth="3" class="text-xs">元</n-text>
+              </div>
+              <n-text v-else depth="3" class="text-xs flex-shrink-0" style="width: 120px; text-align: center">
+                {{ lesson.price != null ? `¥${lesson.price}` : '-' }}
+              </n-text>
+              <n-upload
+                v-if="lesson._editable"
+                :show-file-list="false"
+                accept="video/mp4,video/quicktime,video/webm"
+                :custom-request="(options) => handleLessonVideoUpload(lesson, options)"
+              >
+                <n-button size="tiny" secondary type="primary" :loading="lesson._videoUploading" style="flex-shrink: 0">
+                  {{ lesson.video_url ? '重新上传' : '上传视频' }}
+                </n-button>
+              </n-upload>
+              <n-button
+                v-else-if="lesson.video_url"
+                size="tiny"
+                quaternary
+                type="success"
+                title="播放课时视频"
+                @click="openVideoPreview(lesson)"
+              >
+                <template #icon><n-icon><PlayCircleOutlined /></n-icon></template>
+              </n-button>
+              <span v-else style="width: 28px; flex-shrink: 0"></span>
               <n-space v-if="lesson._editable" :size="4">
                 <n-button size="tiny" type="primary" @click="saveLesson(lesson, index)">保存</n-button>
                 <n-button size="tiny" @click="cancelEditLesson(lesson, index)">取消</n-button>
@@ -204,6 +239,22 @@
             </n-button>
           </div>
         </n-card>
+
+        <n-modal
+          v-model:show="showVideoPreview"
+          preset="card"
+          :title="videoPreviewTitle"
+          style="width: 720px"
+          :bordered="false"
+        >
+          <video
+            v-if="videoPreviewUrl"
+            :src="videoPreviewUrl"
+            controls
+            autoplay
+            style="width: 100%; max-height: 60vh; background: #000; border-radius: 6px"
+          ></video>
+        </n-modal>
 
         <!-- 发布设置 -->
         <n-card :bordered="false" class="shadow-sm">
@@ -240,6 +291,7 @@
     PlusOutlined,
     EditOutlined,
     DeleteOutlined,
+    PlayCircleOutlined,
   } from '@vicons/antd';
   import {
     getCourseById,
@@ -252,13 +304,14 @@
     type LessonItem,
   } from '@/api/course';
   import { getRoomList, type RoomItem } from '@/api/room';
-  import { uploadImage } from '@/api/upload';
+  import { uploadImage, uploadVideo } from '@/api/upload';
   import { COURSE_CATEGORY_OPTIONS } from './options';
   import { useTabsViewStore } from '@/store/modules/tabsView';
 
   interface LessonDraft extends Partial<LessonItem> {
     _editable: boolean;
     _isNew: boolean;
+    _videoUploading?: boolean;
   }
 
   const route = useRoute();
@@ -305,6 +358,9 @@
 
   // 课时
   const lessons = ref<LessonDraft[]>([]);
+  const showVideoPreview = ref(false);
+  const videoPreviewUrl = ref('');
+  const videoPreviewTitle = ref('');
 
   onMounted(async () => {
     // 进入编辑页时移除列表 tab，让编辑页接管标签位置
@@ -426,11 +482,56 @@
     lessons.value.push({
       title: '',
       duration_minutes: 120,
+      price: null,
+      video_url: null,
       sort_order: lessons.value.length + 1,
       is_free_preview: false,
       _editable: true,
       _isNew: true,
     });
+  }
+
+  const VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm'];
+  const VIDEO_MAX_SIZE = 500 * 1024 * 1024;
+
+  async function handleLessonVideoUpload(
+    lesson: LessonDraft,
+    { file, onFinish, onError }: { file: UploadFileInfo; onFinish: () => void; onError: () => void },
+  ) {
+    if (!file.file) {
+      onError();
+      return;
+    }
+    const ext = (file.name || '').split('.').pop()?.toLowerCase() || '';
+    if (!VIDEO_EXTENSIONS.includes(ext)) {
+      window['$message']?.warning('仅支持 MP4、MOV、WebM 格式视频');
+      onError();
+      return;
+    }
+    if (file.file.size > VIDEO_MAX_SIZE) {
+      window['$message']?.warning('视频大小不能超过 500MB');
+      onError();
+      return;
+    }
+    lesson._videoUploading = true;
+    try {
+      const result = await uploadVideo(file.file);
+      lesson.video_url = result.url;
+      onFinish();
+      window['$message']?.success('视频上传成功，请保存课时');
+    } catch {
+      onError();
+      window['$message']?.error('视频上传失败');
+    } finally {
+      lesson._videoUploading = false;
+    }
+  }
+
+  function openVideoPreview(lesson: LessonDraft) {
+    if (!lesson.video_url) return;
+    videoPreviewUrl.value = lesson.video_url;
+    videoPreviewTitle.value = lesson.title || '课时视频';
+    showVideoPreview.value = true;
   }
 
   function editLesson(lesson: LessonDraft) {
@@ -467,6 +568,8 @@
         const created = await createLesson(courseId.value, {
           title: lesson.title,
           duration_minutes: lesson.duration_minutes,
+          price: lesson.price ?? null,
+          video_url: lesson.video_url ?? null,
           sort_order: index + 1,
           is_free_preview: lesson.is_free_preview,
         });
@@ -476,6 +579,8 @@
         await updateLesson(courseId.value, lesson.id, {
           title: lesson.title,
           duration_minutes: lesson.duration_minutes,
+          price: lesson.price ?? null,
+          video_url: lesson.video_url ?? null,
           sort_order: index + 1,
           is_free_preview: lesson.is_free_preview,
         });

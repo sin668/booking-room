@@ -21,6 +21,7 @@ from app.domain.payment_rules import (
     next_payment_check_delay,
 )
 from app.models.booking import Booking
+from app.models.course import Course
 from app.models.seat import Seat
 from app.models.study_room import StudyRoom
 from app.models.user import User
@@ -231,6 +232,16 @@ class BookingPaymentService:
         )
 
     async def _build_description(self, booking: Booking) -> str:
+        if booking.booking_type == "course" or booking.seat_id is None:
+            course_name = None
+            if booking.course_id:
+                course_name = (
+                    await self._db.execute(
+                        select(Course.name).where(Course.id == booking.course_id)
+                    )
+                ).scalar_one_or_none()
+            return f"{course_name or '课程'} 课程预约"[:127]
+
         seat_result = await self._db.execute(select(Seat).where(Seat.id == booking.seat_id))
         seat = seat_result.scalar_one()
         room_result = await self._db.execute(select(StudyRoom).where(StudyRoom.id == booking.room_id))
@@ -280,10 +291,13 @@ class BookingPaymentService:
 
         课程（开课日期取第一课时，下单时已回写至 booking.date）:
           first_lesson_date <= today → IN_PROGRESS("in_progress")；> today → PENDING_START("pending_start")；None → IN_PROGRESS
+        线上视频订单支付成功即已完成，不按开课日期推进
         座位:
           now >= date+start_time → IN_PROGRESS；< → PENDING_START；date/start_time 为 None → IN_PROGRESS
         """
         if booking.course_id:
+            if getattr(booking, "schedule_type", None) == "video":
+                return BookingStatus.COMPLETED.value
             return resolve_course_status(
                 today=booking_now(settings.BOOKING_TIMEZONE).date(),
                 first_lesson_date=booking.date,

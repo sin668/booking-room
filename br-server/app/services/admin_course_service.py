@@ -365,6 +365,8 @@ class AdminCourseService:
             title=data.title,
             description=data.description,
             duration_minutes=data.duration_minutes,
+            price=data.price,
+            video_url=data.video_url,
             sort_order=auto_order,
             is_free_preview=data.is_free_preview,
         )
@@ -389,6 +391,10 @@ class AdminCourseService:
             lesson.description = data.description
         if data.duration_minutes is not None:
             lesson.duration_minutes = data.duration_minutes
+        if "price" in data.model_fields_set:
+            lesson.price = data.price
+        if "video_url" in data.model_fields_set:
+            lesson.video_url = data.video_url
         if data.sort_order is not None:
             lesson.sort_order = data.sort_order
         if data.is_free_preview is not None:

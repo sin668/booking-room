@@ -4,8 +4,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user_id
+from app.core.config import settings
 from app.core.database import get_db
-from app.schemas.course_booking import CourseBookingCreate, CourseBookingResponse
+from app.schemas.course_booking import (
+    CourseBookingCreate,
+    CourseBookingResponse,
+    CourseLessonItem,
+    CourseVideoListResponse,
+)
+from app.services.booking_service import BookingNotFoundError
 from app.services.course_booking_service import (
     CourseBookingService,
     CourseBookingError,
@@ -15,8 +22,13 @@ from app.services.course_booking_service import (
     WalletBalanceInsufficientError,
 )
 from app.services import points_service
+from app.services.wechat_pay_client import build_wechat_pay_client as _build_wechat_pay_client
 
 router = APIRouter(tags=["course-booking"])
+
+
+def build_wechat_pay_client():
+    return _build_wechat_pay_client(settings)
 
 
 @router.get("/api/v1/courses/{course_id}/lessons")
@@ -30,6 +42,20 @@ async def get_course_lessons(
     result = await service.get_course_with_lessons(course_id, db)
     if result is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="课程不存在")
+    # 公开展示课时费用与是否有视频，不下发视频地址
+    result["lessons"] = [
+        CourseLessonItem(
+            id=lesson.id,
+            title=lesson.title,
+            description=lesson.description,
+            duration_minutes=lesson.duration_minutes,
+            price=lesson.price,
+            has_video=bool(lesson.video_url),
+            sort_order=lesson.sort_order,
+            is_free_preview=lesson.is_free_preview,
+        )
+        for lesson in result["lessons"]
+    ]
     return result
 
 
@@ -46,7 +72,9 @@ async def create_course_booking(
     """创建课程预约订单。"""
     service = CourseBookingService()
     try:
-        return await service.create_course_booking(user_id, data, db)
+        return await service.create_course_booking(
+            user_id, data, db, wechat_client=build_wechat_pay_client()
+        )
     except CourseNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="课程不存在")
     except LessonValidationError as exc:
@@ -77,7 +105,6 @@ async def cancel_course_booking(
     from app.services.booking_service import (
         BookingAlreadyCancelledError,
         BookingCancellationNotAllowedError,
-        BookingNotFoundError,
     )
 
     service = CourseBookingService()
@@ -89,5 +116,24 @@ async def cancel_course_booking(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="该预约已取消")
     except BookingCancellationNotAllowedError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except CourseBookingError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.get(
+    "/api/v1/course-bookings/{booking_id}/videos",
+    response_model=CourseVideoListResponse,
+)
+async def get_course_booking_videos(
+    booking_id: int,
+    db: AsyncSession = Depends(get_db),
+    user_id=Depends(get_current_user_id),
+) -> CourseVideoListResponse:
+    """查询线上视频订单的已购课时视频。"""
+    service = CourseBookingService()
+    try:
+        return await service.get_purchased_videos(booking_id, user_id, db)
+    except BookingNotFoundError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="预约不存在")
     except CourseBookingError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))

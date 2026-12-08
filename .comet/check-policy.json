@@ -3,21 +3,27 @@
   "argv": [
     "/bin/sh",
     "-c",
-    "export PATH=\"/Users/linhuanbin/.reflex/.nvm/versions/node/v22.22.0/bin:$PATH\" && export PYTHONDONTWRITEBYTECODE=1 && cd br-server && .venv/bin/python -m pytest tests/test_points_deduction.py tests/test_api_booking.py tests/test_api_course_booking.py tests/test_booking_model.py tests/test_course_booking_service.py tests/test_booking_payment_service.py -q -p no:cacheprovider && cd ../br-app && npm run build:mp-weixin"
+    "export PATH=\"/Users/linhuanbin/.reflex/.nvm/versions/node/v22.22.0/bin:$PATH\" && export PYTHONDONTWRITEBYTECODE=1 && cd br-admin && pnpm build && cd ../br-app && npm run build:h5 && cd ../br-server && .venv/bin/python -m pytest tests/test_course_video_order_videos.py tests/test_course_video_booking.py tests/test_admin_lesson_price_video.py tests/test_api_upload_video.py tests/test_course_booking_service.py tests/test_api_course_booking.py tests/test_booking_payment_service.py tests/test_booking_model.py -q -p no:cacheprovider"
   ],
   "cwd": ".",
   "files": [
+    "br-admin/src",
+    "br-admin/build",
+    "br-admin/index.html",
+    "br-admin/package.json",
+    "br-admin/pnpm-lock.yaml",
+    "br-admin/vite.config.ts",
+    "br-admin/components.d.ts",
+    "br-app/src",
+    "br-app/scripts",
+    "br-app/index.html",
+    "br-app/package.json",
+    "br-app/vite.config.js",
     "br-server/app",
-    "br-server/tests/test_points_deduction.py",
-    "br-server/tests/test_api_booking.py",
-    "br-server/tests/test_api_course_booking.py",
-    "br-server/tests/test_booking_model.py",
-    "br-server/tests/test_course_booking_service.py",
-    "br-server/tests/test_booking_payment_service.py",
-    "br-server/alembic/versions/2026_12_07_1200-v7w2x4y5z6a7_add_points_fields_to_bookings.py",
-    "br-app/src/pages/booking/confirm.vue",
-    "br-app/src/pages/training/course-booking.vue",
-    "openspec/changes/booking-points-deduction"
+    "br-server/tests",
+    "br-server/alembic",
+    "br-server/alembic.ini",
+    "br-server/pyproject.toml"
   ],
   "env": ["PATH", "PYTHONDONTWRITEBYTECODE", "HOME"],
   "git": "none",

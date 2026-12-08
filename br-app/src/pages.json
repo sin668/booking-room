@@ -28,6 +28,20 @@
       }
     },
     {
+      "path": "pages/training/course-video-confirm",
+      "style": {
+        "navigationBarTitleText": "确认订单",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/training/course-video",
+      "style": {
+        "navigationBarTitleText": "课程视频",
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/booking/index",
       "style": {
         "navigationBarTitleText": "自习室",

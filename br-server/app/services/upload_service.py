@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import posixpath
+import shutil
+import tempfile
 import uuid
 import logging
 from asyncio import to_thread
@@ -17,6 +20,8 @@ from app.schemas.upload import UploadResponse
 
 logger = logging.getLogger(__name__)
 MB = 1024 * 1024
+VIDEO_CHUNK_SIZE = MB
+VIDEO_MAX_SIZE = 500 * MB
 UPLOAD_SCOPES = {"avatar", "teacher-avatar", "activity-cover", "room-cover", "room-environment", "review", "common", "certification"}
 SCOPE_SIZE_LIMITS = {
     "avatar": 2 * MB,
@@ -35,6 +40,8 @@ ALLOWED_CONTENT_TYPES = {
     "image/gif",
     "image/webp",
 }
+VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm"}
+VIDEO_CONTENT_TYPES = {"video/mp4", "video/quicktime", "video/webm"}
 
 
 class UploadError(Exception):
@@ -65,10 +72,11 @@ class UploadStorageError(UploadError):
 
 @dataclass(frozen=True)
 class UploadObject:
-    content: bytes
     object_key: str
     content_type: str
     size: int
+    content: bytes | None = None
+    source_path: str | None = None
 
 
 class StorageAdapter(Protocol):
@@ -85,7 +93,10 @@ class LocalStorageAdapter:
     def upload(self, upload: UploadObject) -> UploadResponse:
         path = self._upload_dir / upload.object_key
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(upload.content)
+        if upload.source_path is not None:
+            shutil.copyfile(upload.source_path, path)
+        else:
+            path.write_bytes(upload.content or b"")
         return UploadResponse(
             url=f"/uploads/{upload.object_key}",
             object_key=upload.object_key,
@@ -106,11 +117,14 @@ class OssStorageAdapter:
 
     def upload(self, upload: UploadObject) -> UploadResponse:
         try:
-            self._get_bucket().put_object(
-                upload.object_key,
-                upload.content,
-                headers={"Content-Type": upload.content_type},
-            )
+            bucket = self._get_bucket()
+            headers = {"Content-Type": upload.content_type}
+            if upload.source_path is not None:
+                bucket.put_object_from_file(
+                    upload.object_key, upload.source_path, headers=headers
+                )
+            else:
+                bucket.put_object(upload.object_key, upload.content or b"", headers=headers)
         except Exception as exc:
             logger.warning(
                 "OSS image upload failed: bucket=%s endpoint=%s object_key=%s error=%s",
@@ -202,6 +216,67 @@ class ImageUploadService:
         )
 
 
+class VideoUploadService:
+    def __init__(
+        self,
+        storage: StorageAdapter | None = None,
+        *,
+        config: Settings = settings,
+    ) -> None:
+        self._storage = storage
+        self._config = config
+
+    async def upload_video(
+        self,
+        *,
+        filename: str | None,
+        content_type: str | None,
+        stream,
+    ) -> UploadResponse:
+        ext = normalize_video_extension(filename)
+        validate_video_content_type(content_type, ext)
+        object_key = generate_video_object_key(ext)
+
+        tmp = tempfile.NamedTemporaryFile(delete=False, suffix=ext)
+        size = 0
+        head = b""
+        try:
+            while chunk := await stream.read(VIDEO_CHUNK_SIZE):
+                size += len(chunk)
+                if size > VIDEO_MAX_SIZE:
+                    limit_mb = VIDEO_MAX_SIZE // MB
+                    raise UploadValidationError(f"文件大小不能超过{limit_mb}MB")
+                if len(head) < 16:
+                    head += chunk[: 16 - len(head)]
+                tmp.write(chunk)
+            tmp.close()
+
+            if size <= 0:
+                raise UploadValidationError("缺少文件")
+            if not _has_valid_video_signature(head, ext):
+                raise UploadValidationError("仅支持视频文件")
+
+            upload_object = UploadObject(
+                object_key=object_key,
+                content_type=_content_type_for_extension(ext),
+                size=size,
+                source_path=tmp.name,
+            )
+            try:
+                storage = self._storage or get_storage_adapter(self._config)
+                return await to_thread(storage.upload, upload_object)
+            except UploadError as exc:
+                if exc.status_code == 503:
+                    raise UploadConfigError("视频上传服务暂不可用") from exc
+                raise
+        finally:
+            tmp.close()
+            try:
+                os.unlink(tmp.name)
+            except OSError:
+                pass
+
+
 def validate_scope(scope: str | None) -> str:
     normalized = (scope or "common").strip()
     if normalized not in UPLOAD_SCOPES:
@@ -216,6 +291,22 @@ def normalize_extension(filename: str | None) -> str:
     if ext not in ALLOWED_EXTENSIONS:
         raise UploadValidationError("仅支持图片文件")
     return ext
+
+
+def normalize_video_extension(filename: str | None) -> str:
+    if not filename:
+        raise UploadValidationError("缺少文件")
+    ext = PurePath(filename.replace("\\", "/")).suffix.lower()
+    if ext not in VIDEO_EXTENSIONS:
+        raise UploadValidationError("仅支持 mp4、mov、webm 格式视频")
+    return ext
+
+
+def validate_video_content_type(content_type: str | None, ext: str) -> None:
+    if content_type not in VIDEO_CONTENT_TYPES:
+        raise UploadValidationError("仅支持 mp4、mov、webm 格式视频")
+    if content_type != _content_type_for_extension(ext):
+        raise UploadValidationError("仅支持 mp4、mov、webm 格式视频")
 
 
 def validate_image_content(
@@ -261,6 +352,20 @@ def generate_object_key(
     return f"images/{normalized_scope}/{current:%Y/%m/%d}/{file_id}{ext}"
 
 
+def generate_video_object_key(
+    ext: str,
+    *,
+    now: datetime | None = None,
+    uuid_value: uuid.UUID | None = None,
+) -> str:
+    if ext not in VIDEO_EXTENSIONS:
+        raise UploadValidationError("仅支持 mp4、mov、webm 格式视频")
+
+    current = now or datetime.now()
+    file_id = (uuid_value or uuid.uuid4()).hex
+    return f"videos/course-video/{current:%Y/%m/%d}/{file_id}{ext}"
+
+
 def _has_valid_signature(content: bytes, ext: str) -> bool:
     if ext in {".jpg", ".jpeg"}:
         return content.startswith(b"\xff\xd8\xff")
@@ -282,7 +387,21 @@ def _content_type_for_extension(ext: str) -> str:
         return "image/gif"
     if ext == ".webp":
         return "image/webp"
+    if ext == ".mp4":
+        return "video/mp4"
+    if ext == ".mov":
+        return "video/quicktime"
+    if ext == ".webm":
+        return "video/webm"
     return "application/octet-stream"
+
+
+def _has_valid_video_signature(head: bytes, ext: str) -> bool:
+    if ext in {".mp4", ".mov"}:
+        return len(head) >= 8 and head[4:8] == b"ftyp"
+    if ext == ".webm":
+        return head.startswith(b"\x1a\x45\xdf\xa3")
+    return False
 
 
 def _join_public_url(base_url: str, object_key: str) -> str:

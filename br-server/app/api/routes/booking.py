@@ -31,7 +31,7 @@ from app.services.booking_payment_service import (
     PaymentProviderUnavailableError,
     WechatOpenIdRequiredError,
 )
-from app.services.wechat_pay_client import WechatPayClient
+from app.services.wechat_pay_client import build_wechat_pay_client
 
 router = APIRouter(prefix="/api/v1/bookings", tags=["bookings"])
 
@@ -39,9 +39,7 @@ _BOOKING_STATUS = Literal["cancelled", "completed", "in_progress", "pending_star
 
 
 def _build_wechat_client():
-    if not getattr(settings, "WECHAT_PAY_ENABLED", False):
-        return None
-    return WechatPayClient(settings)
+    return build_wechat_pay_client(settings)
 
 
 def _payment_service(db: AsyncSession) -> BookingPaymentService:

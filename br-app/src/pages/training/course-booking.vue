@@ -39,7 +39,7 @@
                 <text class="teacher-name">{{ teacherName }} 老师</text>
               </view>
             </view>
-            <view class="course-price-wrap">
+            <view v-if="!isVideoMode" class="course-price-wrap">
               <text class="course-price">¥{{ currentUnitPrice }}</text>
               <text class="course-price-unit">/课时</text>
             </view>
@@ -86,6 +86,22 @@
                 <text class="type-item-unit">/课时</text>
               </view>
             </view>
+            <view
+              v-if="hasVideoLessons"
+              :class="['type-item', { active: bookingType === 'video' }]"
+              @tap="switchBookingType('video')"
+            >
+              <view class="type-item-header">
+                <text class="type-item-name">线上视频</text>
+                <view :class="['type-radio', { active: bookingType === 'video' }]">
+                  <view v-if="bookingType === 'video'" class="type-radio-dot" />
+                </view>
+              </view>
+              <text class="type-item-desc">按课时购买，随时观看</text>
+              <view class="type-item-price-row">
+                <text class="type-item-price">按课时计费</text>
+              </view>
+            </view>
           </view>
         </view>
 
@@ -102,10 +118,10 @@
           <view
             v-for="(lesson, index) in visibleLessons"
             :key="lesson.id"
-            :class="['lesson-item', { selected: selectedLessonIds.includes(lesson.id), disabled: isLessonExpired(lesson.id) }]"
-            @tap="toggleLesson(lesson.id)"
+            :class="['lesson-item', { selected: selectedLessonIds.includes(lesson.id), disabled: isLessonDisabled(lesson) }]"
+            @tap="toggleLesson(lesson)"
           >
-            <view :class="['lesson-checkbox', { disabled: isLessonExpired(lesson.id) }]">
+            <view :class="['lesson-checkbox', { disabled: isLessonDisabled(lesson) }]">
               <text v-if="selectedLessonIds.includes(lesson.id)" class="lesson-check-icon">✓</text>
             </view>
             <view class="lesson-icon-wrap">
@@ -118,16 +134,18 @@
               </view>
               <view class="lesson-meta">
                 <text class="lesson-duration">{{ formatDuration(lesson.duration_minutes) }}</text>
-                <text v-if="isLessonExpired(lesson.id)" class="lesson-status lesson-status-expired">已过期</text>
-                <text v-else class="lesson-status">可预约</text>
+                <text v-if="isVideoMode && !lesson.has_video" class="lesson-status lesson-status-expired">暂无视频</text>
+                <text v-else-if="isLessonExpired(lesson.id)" class="lesson-status lesson-status-expired">已过期</text>
+                <text v-else class="lesson-status">{{ isVideoMode ? '可观看' : '可预约' }}</text>
               </view>
             </view>
-            <text :class="['lesson-price', { 'lesson-price-free': lesson.is_free_preview }]">{{ lesson.is_free_preview ? '¥0' : '¥' + currentUnitPrice }}</text>
+            <text v-if="isVideoMode" :class="['lesson-price', { 'lesson-price-free': !lesson.price }]">¥{{ money(lesson.price || 0) }}</text>
+            <text v-else :class="['lesson-price', { 'lesson-price-free': lesson.is_free_preview }]">{{ lesson.is_free_preview ? '¥0' : '¥' + currentUnitPrice }}</text>
           </view>
 
           <!-- Full course promo -->
           <view
-            v-if="!isFullPackage && currentFullPackagePrice"
+            v-if="!isVideoMode && !isFullPackage && currentFullPackagePrice"
             :class="['full-package-bar', { 'full-package-bar-disabled': hasExpiredLessons }]"
             @tap="selectFullPackage"
           >
@@ -223,108 +241,6 @@
           </view>
         </view>
 
-        <!-- Coupon + Points Card -->
-        <view class="card benefit-card">
-          <view class="payment-option" @tap="openCouponSheet">
-            <view class="coupon-row-left">
-              <view class="small-icon-wrap coupon-icon">
-                <view class="ticket-icon" />
-              </view>
-              <text class="coupon-row-title">优惠券</text>
-            </view>
-            <view class="coupon-row-right">
-              <text v-if="couponLoading" class="coupon-row-muted">加载中</text>
-              <text v-else-if="coupon" class="coupon-row-discount">-¥{{ couponDiscountText }}</text>
-              <text v-else class="coupon-row-muted">{{ couponSummaryText }}</text>
-              <text class="chevron">›</text>
-            </view>
-          </view>
-          <view class="payment-divider" />
-          <view class="payment-option" @tap="openPointsSheet">
-            <view class="coupon-row-left">
-              <view class="small-icon-wrap points-icon">
-                <view class="coin-icon" />
-              </view>
-              <text class="coupon-row-title">积分</text>
-            </view>
-            <view class="coupon-row-right">
-              <text v-if="pointsLoading" class="coupon-row-muted">加载中</text>
-              <text v-else-if="pointsLoadError" class="coupon-row-muted">加载失败</text>
-              <text v-else-if="selectedPoints" class="coupon-row-discount">-¥{{ pointsDiscountText }}</text>
-              <text v-else class="coupon-row-muted">{{ pointsSummaryText }}</text>
-              <text class="chevron">›</text>
-            </view>
-          </view>
-        </view>
-
-        <!-- Payment Method -->
-        <view class="card payment-card">
-          <view class="payment-title">支付方式</view>
-          <view class="payment-option" @tap="selectPaymentMethod('balance')">
-            <view class="payment-option-left">
-              <view class="small-icon-wrap balance-icon">
-                <view class="wallet-shape-icon" />
-              </view>
-              <view class="payment-copy">
-                <view class="payment-name-row">
-                  <text class="payment-name">账户余额</text>
-                  <text class="payment-balance">¥{{ walletBalanceText }}</text>
-                </view>
-              </view>
-            </view>
-            <view class="payment-option-right">
-              <text v-if="isBalanceInsufficient" class="balance-warning">余额不足</text>
-              <view :class="['payment-radio', { active: paymentMethod === 'balance' }]">
-                <view v-if="paymentMethod === 'balance'" class="payment-radio-dot" />
-              </view>
-            </view>
-          </view>
-          <view class="payment-divider" />
-          <view class="payment-option" @tap="selectPaymentMethod('wechat')">
-            <view class="payment-option-left">
-              <view class="small-icon-wrap wechat-icon">
-                <text class="wechat-mark">微</text>
-              </view>
-              <text class="payment-name">微信支付</text>
-            </view>
-            <view :class="['payment-radio', { active: paymentMethod === 'wechat' }]">
-              <view v-if="paymentMethod === 'wechat'" class="payment-radio-dot" />
-            </view>
-          </view>
-        </view>
-
-        <!-- Price Summary -->
-        <view class="card price-card">
-          <view class="price-row">
-            <text class="price-label">{{ priceLabel }}</text>
-            <text class="price-value">¥{{ priceSummary.originalPrice }}</text>
-          </view>
-          <view v-if="priceSummary.discountAmount > 0" class="price-row">
-            <text class="price-label">套餐优惠</text>
-            <text class="price-value discount">-¥{{ priceSummary.discountAmount }}</text>
-          </view>
-          <view class="price-row">
-            <text class="price-label">优惠券</text>
-            <text :class="['price-value', { discount: priceSummary.couponDiscount > 0 }]">
-              {{ priceSummary.couponDiscount > 0 ? '-¥' + priceSummary.couponDiscount : '¥0.00' }}
-            </text>
-          </view>
-          <view class="price-row">
-            <text class="price-label">积分抵扣</text>
-            <text :class="['price-value', { discount: pointsDiscountNum > 0 }]">
-              {{ pointsDiscountNum > 0 ? '-¥' + pointsDiscountText : '¥0.00' }}
-            </text>
-          </view>
-          <view class="price-divider" />
-          <view class="price-total-section">
-            <text class="total-label">实付金额</text>
-            <view class="total-value-wrap">
-              <text class="total-symbol">¥</text>
-              <text class="total-value">{{ priceSummary.totalPrice }}</text>
-            </view>
-          </view>
-        </view>
-
         <!-- Bottom spacing -->
         <view class="bottom-space" />
       </template>
@@ -333,156 +249,22 @@
     <!-- Fixed bottom bar -->
     <view v-if="!pageLoading" class="bottom-bar">
       <view class="bottom-left">
-        <text class="bottom-total-label">合计</text>
-        <text class="bottom-total-price">
-          <text class="bottom-total-symbol">¥</text>{{ priceSummary.totalPrice }}
-        </text>
+        <text class="bottom-total-label">已选</text>
+        <text class="bottom-total-price">{{ selectedLessonIds.length }} 节</text>
       </view>
-      <view :class="['btn-pay', { disabled: submitting }]" @tap="submitOrder">
-        <view v-if="submitting" class="spinner" />
-        <text class="btn-pay-text">{{ submitting ? '支付中...' : '立即支付' }}</text>
-      </view>
-    </view>
-
-    <!-- Success Modal -->
-    <view v-if="showSuccessModal" class="modal-overlay" @tap.stop>
-      <view class="modal-sheet">
-        <view class="drag-handle" />
-        <view class="success-icon-wrap">
-          <view class="success-circle">
-            <text class="success-check">✓</text>
-          </view>
-        </view>
-        <text class="success-title">预约成功</text>
-        <text class="success-order-id">订单编号：#{{ successInfo.booking_id }}</text>
-        <view class="summary-card">
-          <view class="summary-row">
-            <text class="summary-label">课程</text>
-            <text class="summary-value">{{ courseInfo.name }}</text>
-          </view>
-          <view class="summary-row">
-            <text class="summary-label">老师</text>
-            <text class="summary-value">{{ teacherName }}</text>
-          </view>
-          <view class="summary-row">
-            <text class="summary-label">课时</text>
-            <text class="summary-value">{{ selectedLessonIds.length }}课时</text>
-          </view>
-          <view class="summary-row">
-            <text class="summary-label">支付金额</text>
-            <text class="summary-value summary-price">¥{{ priceSummary.totalPrice }}</text>
-          </view>
-        </view>
-        <view class="btn-done" @tap="onDone">
-          <text class="btn-done-text">完成</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- Coupon Bottom Sheet -->
-    <view v-if="showCouponSheet" class="sheet-overlay" @tap="closeCouponSheet">
-      <view class="coupon-sheet" @tap.stop>
-        <view class="drag-handle" />
-        <view class="sheet-header">
-          <text class="sheet-title">选择优惠券</text>
-          <text class="sheet-close" @tap="closeCouponSheet">×</text>
-        </view>
-
-        <view
-          :class="['sheet-coupon-option', { active: !coupon }]"
-          @tap="clearCouponAndClose"
-        >
-          <view class="sheet-coupon-main">
-            <text class="sheet-coupon-name">不使用卡券</text>
-            <text class="sheet-coupon-desc">按原价支付</text>
-          </view>
-          <view class="coupon-radio">
-            <view v-if="!coupon" class="coupon-radio-dot" />
-          </view>
-        </view>
-
-        <scroll-view class="sheet-coupon-list" scroll-y>
-          <view v-if="!availableCoupons.length" class="coupon-empty">
-            <text class="coupon-empty-text">暂无可用卡券</text>
-          </view>
-          <view
-            v-for="c in couponOptions"
-            :key="c.id"
-            :class="['sheet-coupon-option', { active: coupon && coupon.id === c.id, disabled: !c.selectable }]"
-            @tap="selectCoupon(c)"
-          >
-            <view class="sheet-coupon-main">
-              <view class="coupon-name-row">
-                <text class="sheet-coupon-name">{{ c.name }}</text>
-                <text class="coupon-discount">-¥{{ money(c.discount_amount) }}</text>
-              </view>
-              <text v-if="c.selectable" class="sheet-coupon-desc">{{ c.description || couponMetaText(c) }}</text>
-              <text v-else class="sheet-coupon-reason">{{ c.unavailable_reason }}</text>
-            </view>
-            <view class="coupon-radio">
-              <view v-if="coupon && coupon.id === c.id" class="coupon-radio-dot" />
-            </view>
-          </view>
-        </scroll-view>
-      </view>
-    </view>
-
-    <!-- Points Bottom Sheet -->
-    <view v-if="showPointsSheet" class="sheet-overlay" @tap="closePointsSheet">
-      <view class="coupon-sheet" @tap.stop>
-        <view class="drag-handle" />
-        <view class="sheet-header">
-          <text class="sheet-title">选择积分抵扣</text>
-          <text class="sheet-close" @tap="closePointsSheet">×</text>
-        </view>
-
-        <view :class="['sheet-coupon-option', { active: !selectedPoints }]" @tap="clearPointsAndClose">
-          <view class="sheet-coupon-main">
-            <text class="sheet-coupon-name">不使用积分</text>
-            <text class="sheet-coupon-desc">100 积分抵 ¥1.00，仅按 100 的倍数抵扣</text>
-          </view>
-          <view class="coupon-radio">
-            <view v-if="!selectedPoints" class="coupon-radio-dot" />
-          </view>
-        </view>
-
-        <scroll-view class="sheet-coupon-list" scroll-y>
-          <view
-            v-for="option in pointsOptions"
-            :key="option.points"
-            :class="['sheet-coupon-option', { active: selectedPoints === option.points }]"
-            @tap="selectPointsOption(option)"
-          >
-            <view class="sheet-coupon-main">
-              <view class="coupon-name-row">
-                <text class="sheet-coupon-name">{{ option.points }} 积分</text>
-                <text class="coupon-discount">-¥{{ option.discountText }}</text>
-              </view>
-              <text class="coupon-payable">使用后实付 ¥{{ option.payableText }}</text>
-            </view>
-            <view class="coupon-radio">
-              <view v-if="selectedPoints === option.points" class="coupon-radio-dot" />
-            </view>
-          </view>
-        </scroll-view>
+      <view :class="['btn-pay', { disabled: !selectedLessonIds.length }]" @tap="confirmSelection">
+        <text class="btn-pay-text">确认选课</text>
       </view>
     </view>
   </view>
 </template>
 
 <script>
-import { getCourseLessons, createCourseBooking } from '@/api/courseBooking'
-import { getBalance } from '@/api/wallet'
-import { getCheckinSummary } from '@/api/checkin'
-import { getAvailableCouponsForBooking } from '@/api/coupons'
+import { getCourseLessons } from '@/api/courseBooking'
 import { formatMoney, formatCourseSchedule, formatCourseStartDate } from '@/utils/formatters'
 import { ensureLogin } from '@/utils/auth'
 import { openCSChat } from '@/utils/customerService'
-import {
-  PAYMENT_POLL_INTERVAL,
-  PAYMENT_POLL_MAX_ATTEMPTS,
-} from '@/constants/wallet'
-import { pollPaymentStatus } from '@/services/paymentPolling'
+import { computeFullPackageSaveAmount } from '@/utils/coursePricing'
 
 
 export default {
@@ -505,34 +287,8 @@ export default {
       selectedTimeSlot: '',
       teacherAvailableSlots: [],
 
-      // Coupon
-      coupon: null,
-      couponDiscount: 0,
-      availableCoupons: [],
-      couponLoading: false,
-      showCouponSheet: false,
-      couponTouched: false,
-
-      // Points
-      pointsBalance: 0,
-      pointsLoading: false,
-      pointsLoadError: false,
-      pointsRequestId: 0,
-      showPointsSheet: false,
-      selectedPoints: 0,
-
-      // Payment
-      paymentMethod: 'balance',
-      walletBalance: 0,
-      submitting: false,
-
       // UI
       pageLoading: true,
-      showSuccessModal: false,
-      successInfo: null,
-
-      // Polling
-      paymentPollTimer: null,
     }
   },
 
@@ -548,6 +304,14 @@ export default {
       return this.bookingType === 'fixed'
         ? this.courseInfo.price
         : this.courseInfo.custom_price
+    },
+
+    isVideoMode() {
+      return this.bookingType === 'video'
+    },
+
+    hasVideoLessons() {
+      return this.lessons.some(lesson => lesson.has_video)
     },
 
     scheduleDesc() {
@@ -579,11 +343,11 @@ export default {
     },
 
     fullPackageSaveAmount() {
-      if (!this.currentFullPackagePrice) return '0.00'
-      const unitPrice = this.bookingType === 'fixed' ? this.courseInfo.price : this.courseInfo.custom_price
-      const standardTotal = this.lessons.length * unitPrice
-      const save = standardTotal - this.currentFullPackagePrice
-      return money(save > 0 ? save : 0)
+      return computeFullPackageSaveAmount({
+        courseInfo: this.courseInfo,
+        lessons: this.lessons,
+        bookingType: this.bookingType,
+      })
     },
 
     currentFullPackagePrice() {
@@ -673,133 +437,6 @@ export default {
       }
       return this.lessons.slice(0, 4)
     },
-
-    priceSummary() {
-      const unitPrice = this.currentUnitPrice
-      const couponDiscount = this.couponDiscount
-
-      if (this.isFullPackage && this.currentFullPackagePrice) {
-        // 全套课时：排除试听课时后的原价计算
-        const nonFreeLessons = this.lessons.filter(l => !l.is_free_preview)
-        const originalPrice = money(nonFreeLessons.length * unitPrice)
-        const standardTotal = nonFreeLessons.length * unitPrice
-        const discountAmount = money(Math.max(0, standardTotal - this.currentFullPackagePrice))
-        const payableBeforePoints = Math.max(0, this.currentFullPackagePrice - couponDiscount)
-        const totalPrice = money(Math.max(0, payableBeforePoints - this.pointsDiscountNum))
-        return { originalPrice, discountAmount, couponDiscount, totalPrice, unitPrice }
-      }
-
-      // 单课时选择：排除试听课时
-      const selectedNonFree = this.lessons.filter(
-        l => this.selectedLessonIds.includes(l.id) && !l.is_free_preview
-      )
-      const count = selectedNonFree.length
-      const originalPrice = money(count * unitPrice)
-      const discountAmount = '0.00'
-      const payableBeforePoints = Math.max(0, count * unitPrice - couponDiscount)
-      const totalPrice = money(Math.max(0, payableBeforePoints - this.pointsDiscountNum))
-      return { originalPrice, discountAmount, couponDiscount, totalPrice, unitPrice }
-    },
-
-    priceLabel() {
-      if (this.isFullPackage && this.currentFullPackagePrice) {
-        const nonFreeCount = this.lessons.filter(l => !l.is_free_preview).length
-        return `全套课时（${this.lessons.length}课时，${nonFreeCount}节计费）`
-      }
-      const selectedNonFree = this.lessons.filter(
-        l => this.selectedLessonIds.includes(l.id) && !l.is_free_preview
-      )
-      const count = selectedNonFree.length
-      const freeCount = this.selectedLessonIds.length - count
-      const unitPrice = this.currentUnitPrice
-      let label = `课程费（${count}课时 × ¥${unitPrice}）`
-      if (freeCount > 0) label = `课程费（${count}课时 × ¥${unitPrice}，${freeCount}节试听免费）`
-      return label
-    },
-
-    couponDiscountText() {
-      return money(this.couponDiscount)
-    },
-
-    walletBalanceText() {
-      return money(this.walletBalance)
-    },
-
-    isBalanceInsufficient() {
-      return Number(this.walletBalance) < Number(this.priceSummary.totalPrice)
-    },
-
-    couponOptions() {
-      return this.availableCoupons.map(c => {
-        const reason = this.couponUnavailableReason(c)
-        return { ...c, selectable: !reason, unavailable_reason: reason }
-      })
-    },
-
-    couponBasePrice() {
-      // 券前实付金额（全套时扣除全套优惠），未选择课时为 0
-      const summary = this.priceSummary
-      const base = (Number(summary.originalPrice) || 0) - (Number(summary.discountAmount) || 0)
-      return base > 0 ? base : 0
-    },
-
-    couponSummaryText() {
-      if (this.coupon) return `已选择：${this.coupon.name}`
-      if (this.availableCoupons.length) {
-        if (this.couponBasePrice <= 0) return '请先选择课时'
-        return `可用 ${this.couponOptions.filter(c => c.selectable).length} 张`
-      }
-      return '暂无可用'
-    },
-
-    pointsBaseAmount() {
-      const base = this.couponBasePrice - (Number(this.couponDiscount) || 0)
-      return base > 0 ? base : 0
-    },
-
-    pointsDiscountNum() {
-      return Number(this.selectedPoints) > 0 ? Number(this.selectedPoints) / 100 : 0
-    },
-
-    pointsDiscountText() {
-      return money(this.pointsDiscountNum)
-    },
-
-    maxUsablePoints() {
-      const capByPoints = Math.floor((Number(this.pointsBalance) || 0) / 100)
-      const capByAmount = Math.floor(this.pointsBaseAmount + 1e-9)
-      return Math.max(0, Math.min(capByPoints, capByAmount)) * 100
-    },
-
-    pointsOptions() {
-      const max = this.maxUsablePoints
-      const total = Math.floor(max / 100)
-      const limit = 200
-      const options = []
-      for (let index = 1; index <= Math.min(total, limit); index += 1) {
-        options.push(this.buildPointsOption(index * 100))
-      }
-      if (total > limit) options.push(this.buildPointsOption(max))
-      return options
-    },
-
-    pointsSummaryText() {
-      if (this.pointsBaseAmount <= 0) return '请先选择课时'
-      if (Number(this.pointsBalance) >= 100) return `可用 ${this.pointsBalance} 积分`
-      return '暂无可用'
-    },
-  },
-
-  watch: {
-    couponBasePrice(price) {
-      this.applyCouponForPrice(price)
-    },
-
-    maxUsablePoints(value) {
-      if (Number(this.selectedPoints) > value) {
-        this.selectedPoints = value
-      }
-    },
   },
 
   onLoad(options) {
@@ -810,10 +447,6 @@ export default {
     } else {
       uni.showToast({ title: '缺少课程参数', icon: 'none' })
     }
-  },
-
-  onUnload() {
-    this.clearPaymentPollTimer()
   },
 
   methods: {
@@ -853,126 +486,11 @@ export default {
         } else {
           this.teacherAvailableSlots = []
         }
-
-        await Promise.all([
-          this.loadWalletBalance(),
-          this.loadPointsBalance(),
-          this.loadAvailableCoupons(),
-        ])
       } catch (err) {
         uni.showToast({ title: '加载失败', icon: 'none' })
       } finally {
         this.pageLoading = false
       }
-    },
-
-    async loadWalletBalance() {
-      try {
-        const res = await getBalance()
-        this.walletBalance = res?.balance || 0
-      } catch {
-        // silent
-      }
-    },
-
-    async loadPointsBalance() {
-      const requestId = ++this.pointsRequestId
-      this.pointsLoading = true
-      this.pointsLoadError = false
-      try {
-        const res = await getCheckinSummary({ month: this.currentMonthString() })
-        if (requestId !== this.pointsRequestId) return
-        this.pointsBalance = Number(res?.points) || 0
-      } catch {
-        if (requestId !== this.pointsRequestId) return
-        this.pointsLoadError = true
-      } finally {
-        if (requestId === this.pointsRequestId) {
-          this.pointsLoading = false
-        }
-      }
-    },
-
-    currentMonthString() {
-      const now = new Date()
-      const month = String(now.getMonth() + 1).padStart(2, '0')
-      return `${now.getFullYear()}-${month}`
-    },
-
-    async loadAvailableCoupons() {
-      this.couponLoading = true
-      try {
-        const res = await getAvailableCouponsForBooking({
-          course_id: this.courseId,
-          booking_type: this.bookingType,
-        })
-        this.availableCoupons = Array.isArray(res?.items) ? res.items : []
-        this.applyCouponForPrice(this.couponBasePrice)
-      } catch {
-        this.availableCoupons = []
-      } finally {
-        this.couponLoading = false
-      }
-    },
-
-    calcCouponDiscount(coupon, price) {
-      const p = Number(price) || 0
-      if (p <= 0) return 0
-      let discount = 0
-      if (coupon.type === 'amount_off') {
-        discount = Number(coupon.discount_amount) || 0
-      } else if (coupon.type === 'threshold_amount_off') {
-        if (p < (Number(coupon.min_order_amount) || 0)) return 0
-        discount = Number(coupon.discount_amount) || 0
-      } else if (coupon.type === 'percentage_off') {
-        const percent = coupon.discount_percent == null ? 100 : Number(coupon.discount_percent)
-        discount = (p * (100 - percent)) / 100
-      }
-      return Math.round(Math.min(discount, p) * 100) / 100
-    },
-
-    couponUnavailableReason(coupon, price) {
-      if (coupon.selectable === false) return coupon.unavailable_reason || '当前订单不可用'
-      const p = price == null ? this.couponBasePrice : Number(price) || 0
-      if (p <= 0) return '请先选择课时'
-      if (this.calcCouponDiscount(coupon, p) <= 0) {
-        const minAmount = Number(coupon.min_order_amount) || 0
-        return minAmount > 0 ? `满${minAmount}元可用` : '当前订单不可用'
-      }
-      return ''
-    },
-
-    applyCouponForPrice(price) {
-      const p = Number(price) || 0
-      if (p <= 0) {
-        this.coupon = null
-        this.couponDiscount = 0
-        return
-      }
-      // 用户手动操作过券时保留选择，但金额变化导致所选券失去资格时自动清除
-      if (this.couponTouched) {
-        if (!this.coupon) return
-        if (this.couponUnavailableReason(this.coupon, p)) {
-          this.coupon = null
-          this.couponDiscount = 0
-        } else {
-          this.couponDiscount = this.calcCouponDiscount(this.coupon, p)
-        }
-        return
-      }
-      // 自动选中满足条件且减额最大的券
-      let best = null
-      let bestDiscount = 0
-      for (const candidate of this.availableCoupons) {
-        if (this.couponUnavailableReason(candidate, p)) continue
-        const discount = this.calcCouponDiscount(candidate, p)
-        if (discount > bestDiscount) {
-          best = candidate
-          bestDiscount = discount
-        }
-      }
-      this.coupon = best
-      this.couponDiscount = best ? bestDiscount : 0
     },
 
     onSelectWeekday(day) {
@@ -987,16 +505,20 @@ export default {
       this.selectedTimeSlot = slot.value
     },
 
-    toggleLesson(lessonId) {
-      // 过期课时不可选
-      if (this.isLessonExpired(lessonId)) return
-      const idx = this.selectedLessonIds.indexOf(lessonId)
+    toggleLesson(lesson) {
+      if (this.isLessonDisabled(lesson)) return
+      const idx = this.selectedLessonIds.indexOf(lesson.id)
       if (idx > -1) {
         this.selectedLessonIds.splice(idx, 1)
       } else {
-        this.selectedLessonIds.push(lessonId)
+        this.selectedLessonIds.push(lesson.id)
       }
-      this.isFullPackage = this.selectedLessonIds.length === this.lessons.length
+      this.isFullPackage = !this.isVideoMode && this.selectedLessonIds.length === this.lessons.length
+    },
+
+    isLessonDisabled(lesson) {
+      if (this.isVideoMode) return !lesson.has_video
+      return this.isLessonExpired(lesson.id)
     },
 
     selectFullPackage() {
@@ -1032,213 +554,47 @@ export default {
         uni.showToast({ title: '该课程暂不支持1V1私人定制', icon: 'none' })
         return
       }
+      if (type === 'video' && !this.hasVideoLessons) {
+        uni.showToast({ title: '该课程暂无线上视频', icon: 'none' })
+        return
+      }
       this.bookingType = type
       this.scheduleType = type
+      this.isFullPackage = false
       // 切换预约类型时清除自定义时间选择
       this.selectedTimeSlot = ''
-      this.loadAvailableCoupons()
-    },
-
-    onOpenCS() {
-      openCSChat(this.courseInfo.creator_username)
-    },
-
-    selectPaymentMethod(method) {
-      this.paymentMethod = method
-    },
-
-    openCouponSheet() {
-      if (!this.availableCoupons.length && !this.couponLoading) {
-        uni.showToast({ title: '暂无可用卡券', icon: 'none' })
-        return
-      }
-      this.showCouponSheet = true
-    },
-
-    closeCouponSheet() {
-      this.showCouponSheet = false
-    },
-
-    selectCoupon(c) {
-      const coupon = this.availableCoupons.find(item => item.id === c.id) || c
-      const reason = this.couponUnavailableReason(coupon)
-      if (reason) {
-        uni.showToast({ title: reason, icon: 'none' })
-        return
-      }
-      this.couponTouched = true
-      this.coupon = coupon
-      this.couponDiscount = this.calcCouponDiscount(coupon, this.couponBasePrice)
-      this.closeCouponSheet()
-    },
-
-    clearCouponAndClose() {
-      this.couponTouched = true
-      this.coupon = null
-      this.couponDiscount = 0
-      this.closeCouponSheet()
-    },
-
-    buildPointsOption(points) {
-      return {
-        points,
-        discountText: money(points / 100),
-        payableText: money(Math.max(0, this.pointsBaseAmount - points / 100)),
+      // 线上视频只允许选择有视频的课时
+      if (type === 'video') {
+        const videoLessonIds = this.lessons.filter(l => l.has_video).map(l => l.id)
+        this.selectedLessonIds = this.selectedLessonIds.filter(id => videoLessonIds.includes(id))
       }
     },
 
-    openPointsSheet() {
-      if (this.pointsLoadError) {
-        this.loadPointsBalance()
-        return
-      }
-      if (this.pointsBaseAmount <= 0) {
-        uni.showToast({ title: '请先选择课时', icon: 'none' })
-        return
-      }
-      if (!this.maxUsablePoints) {
-        uni.showToast({ title: '暂无可用积分', icon: 'none' })
-        return
-      }
-      this.showPointsSheet = true
-    },
-
-    closePointsSheet() {
-      this.showPointsSheet = false
-    },
-
-    selectPointsOption(option) {
-      this.selectedPoints = option.points
-      this.closePointsSheet()
-    },
-
-    clearPointsAndClose() {
-      this.selectedPoints = 0
-      this.closePointsSheet()
-    },
-
-    async submitOrder() {
-      if (this.submitting) return
-      if (this.selectedLessonIds.length === 0) {
+    confirmSelection() {
+      if (!this.selectedLessonIds.length) {
         uni.showToast({ title: '请至少选择一节课时', icon: 'none' })
         return
       }
-      // 1V1私人定制未默认选中周几，下单前必须明确选择上课日期
       if (this.scheduleType === 'custom' && !this.selectedWeekdayDate) {
         uni.showToast({ title: '请选择上课日期', icon: 'none' })
         return
       }
-      if (this.paymentMethod === 'balance' && this.isBalanceInsufficient) {
-        uni.showToast({ title: '余额不足，请切换微信支付或先充值', icon: 'none' })
-        return
+      const params = [
+        `course_id=${this.courseId}`,
+        `booking_type=${this.bookingType}`,
+        `schedule_type=${this.scheduleType}`,
+        `lesson_ids=${this.selectedLessonIds.join(',')}`,
+      ]
+      if (this.isFullPackage) params.push('is_full_package=1')
+      if (this.scheduleType === 'custom') {
+        params.push(`start_date=${this.selectedWeekdayDate}`)
+        if (this.selectedTimeSlot) params.push(`time_slot=${encodeURIComponent(this.selectedTimeSlot)}`)
       }
-
-      this.submitting = true
-      try {
-        const bookingData = {
-          course_id: this.courseId,
-          booking_type: this.bookingType,
-          lesson_ids: this.selectedLessonIds,
-          schedule_type: this.scheduleType,
-          payment_method: this.paymentMethod,
-          coupon_id: this.coupon?.id || null,
-        }
-        
-        // 如果是自定义预约，添加日期和时间段信息（日期取选中星期几对应的日期）
-        if (this.scheduleType === 'custom') {
-          bookingData.start_date = this.selectedWeekdayDate || null
-          bookingData.time_slot = this.selectedTimeSlot || null
-        }
-        if (this.selectedPoints > 0) {
-          bookingData.points_used = this.selectedPoints
-        }
-        
-        const res = await createCourseBooking(bookingData)
-
-        if (this.paymentMethod === 'wechat' && res.payment_params) {
-          await this.requestWechatPayment(res.payment_params)
-          const paidStatus = await this.pollPaymentResult(res.booking_id)
-          if (!paidStatus) {
-            uni.showToast({ title: '支付处理中，请稍后在订单中查看', icon: 'none' })
-            return
-          }
-        }
-
-        this.successInfo = res
-        this.showSuccessModal = true
-
-        if (this.paymentMethod === 'balance') {
-          this.loadWalletBalance()
-          this.loadPointsBalance()
-        }
-      } catch (err) {
-        const errText = err?.message || err?.detail || ''
-        if (this.isPaymentCancel(err)) {
-          uni.showToast({ title: '支付已取消', icon: 'none' })
-        } else if (/积分/.test(errText)) {
-          uni.showToast({ title: errText, icon: 'none' })
-          this.selectedPoints = 0
-          this.loadPointsBalance()
-        } else if (err?.paymentFailed) {
-          uni.showToast({ title: '支付失败，请重试', icon: 'none' })
-        } else {
-          uni.showToast({ title: err?.message || err?.detail || '下单失败', icon: 'none' })
-        }
-      } finally {
-        this.submitting = false
-      }
+      uni.navigateTo({ url: `/pages/training/course-video-confirm?${params.join('&')}` })
     },
 
-    requestWechatPayment(paymentParams) {
-      return new Promise((resolve, reject) => {
-        uni.requestPayment({
-          ...paymentParams,
-          success: resolve,
-          fail: (err) => {
-            if (!this.isPaymentCancel(err)) {
-              err.paymentFailed = true
-            }
-            reject(err)
-          },
-        })
-      })
-    },
-
-    async pollPaymentResult(bookingId) {
-      if (!bookingId) return null
-      return pollPaymentStatus({
-        fetchStatus: () => getCourseLessons(this.courseId),
-        isSuccess: () => false,
-        wait: () => this.wait(PAYMENT_POLL_INTERVAL),
-        maxAttempts: PAYMENT_POLL_MAX_ATTEMPTS,
-      })
-    },
-
-    wait(ms) {
-      return new Promise((resolve) => {
-        this.clearPaymentPollTimer()
-        this.paymentPollTimer = setTimeout(() => {
-          this.paymentPollTimer = null
-          resolve()
-        }, ms)
-      })
-    },
-
-    clearPaymentPollTimer() {
-      if (this.paymentPollTimer) {
-        clearTimeout(this.paymentPollTimer)
-        this.paymentPollTimer = null
-      }
-    },
-
-    isPaymentCancel(err) {
-      const text = (err?.errMsg || err?.message || '').toLowerCase()
-      return text.includes('cancel')
-    },
-
-    onDone() {
-      this.showSuccessModal = false
-      uni.redirectTo({ url: '/pages-sub/orders/index' })
+    onOpenCS() {
+      openCSChat(this.courseInfo.creator_username)
     },
 
     goBack() {
@@ -1257,13 +613,6 @@ export default {
 
     money(value) {
       return money(value)
-    },
-
-    couponMetaText(c) {
-      if (c.min_order_amount) {
-        return `满 ¥${money(c.min_order_amount)} 可用`
-      }
-      return '当前预约可用'
     },
   },
 }

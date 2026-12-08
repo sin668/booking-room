@@ -318,3 +318,10 @@ def _parse_response(response: httpx.Response) -> dict[str, Any]:
         data.get("message", response.text) if isinstance(data, dict) else response.text
     )
     raise WechatPayRequestError(f"WeChat Pay API error [{code}] {message}")
+
+
+def build_wechat_pay_client(settings: Settings) -> WechatPayClient | None:
+    """按配置构建微信支付客户端；未启用时返回 None。"""
+    if not getattr(settings, "WECHAT_PAY_ENABLED", False):
+        return None
+    return WechatPayClient(settings)

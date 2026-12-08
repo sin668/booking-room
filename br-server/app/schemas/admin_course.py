@@ -23,6 +23,8 @@ class AdminLessonItem(BaseModel):
     title: str
     description: str | None = None
     duration_minutes: int | None = None
+    price: Decimal | None = None
+    video_url: str | None = None
     sort_order: int
     is_free_preview: bool = False
 
@@ -34,6 +36,8 @@ class AdminLessonCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     description: str | None = Field(None, max_length=500)
     duration_minutes: int | None = None
+    price: Decimal | None = Field(None, ge=0)
+    video_url: str | None = Field(None, max_length=500)
     sort_order: int = 0
     is_free_preview: bool = False
 
@@ -43,6 +47,8 @@ class AdminLessonUpdate(BaseModel):
     title: str | None = Field(None, min_length=1, max_length=200)
     description: str | None = Field(None, max_length=500)
     duration_minutes: int | None = None
+    price: Decimal | None = Field(None, ge=0)
+    video_url: str | None = Field(None, max_length=500)
     sort_order: int | None = None
     is_free_preview: bool | None = None
 

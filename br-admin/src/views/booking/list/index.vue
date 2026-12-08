@@ -16,6 +16,12 @@
       />
     </n-card>
     <BookingDetailModal ref="detailModalRef" />
+    <ScheduleModal
+      v-model:show="showScheduleModal"
+      :course-id="scheduleCourseId"
+      :course-name="scheduleCourseName"
+      @success="actionRef?.reload()"
+    />
   </n-flex>
 </template>
 
@@ -29,6 +35,7 @@
   import { normalizeDateRange } from '@/views/business/shared/formSchemaBuilders';
   import { buildBookingSearchSchemas, buildBookingTableColumns } from './builders';
   import BookingDetailModal from './BookingDetailModal.vue';
+  import ScheduleModal from '@/views/training/courses/ScheduleModal.vue';
 
   const actionRef = ref();
   const detailModalRef = ref();
@@ -113,8 +120,20 @@
     detailModalRef.value?.showModal(record.id);
   }
 
+  // 排课弹窗（与课程管理的排课弹窗一致）
+  const showScheduleModal = ref(false);
+  const scheduleCourseId = ref<number | null>(null);
+  const scheduleCourseName = ref('');
+
+  function handleSchedule(record: BookingItem) {
+    if (!record.course_id) return;
+    scheduleCourseId.value = record.course_id;
+    scheduleCourseName.value = record.course_name || '';
+    showScheduleModal.value = true;
+  }
+
   const actionColumn = reactive({
-    width: 240,
+    width: 300,
     title: '操作',
     key: 'action',
     fixed: 'right' as const,
@@ -127,6 +146,19 @@
           auth: ['booking:view'],
         },
       ];
+      // 待开始/进行中的课程订单可直接打开课程排课弹窗
+      if (
+        record.booking_type === 'course' &&
+        record.course_id &&
+        (record.status === 'pending_start' || record.status === 'in_progress')
+      ) {
+        actions.push({
+          label: '排课',
+          onClick: handleSchedule.bind(null, record),
+          auth: ['booking:view'],
+          disabled: !!record.readonly,
+        });
+      }
       if (record.status === 'pending_confirm') {
         actions.push({
           label: '确认',

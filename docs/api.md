@@ -1547,7 +1547,7 @@ HTTP 429 用户名修改冷却中：
 | course_id | integer | 是 | 课程 ID |
 | booking_type | string | 是 | 预约类型：`fixed` / `custom` / `video` |
 | lesson_ids | integer[] | 是 | 所选课时 ID，至少 1 个 |
-| schedule_type | string | 是 | 上课时间类型：`fixed` / `custom` / `video` |
+| schedule_type | string | 是 | 上课时间类型：`fixed` / `custom` / `video`，必须与 `booking_type` 一致 |
 | payment_method | string | 是 | `balance` / `wechat` |
 | coupon_id | integer | 否 | 优惠券 ID |
 | points_used | integer | 否 | 使用积分，默认 0 |
@@ -1607,7 +1607,9 @@ HTTP 429 用户名修改冷却中：
   "lessons": [
     {
       "lesson_id": 11,
+      "id": 11,
       "title": "第1讲 马克思主义基本原理",
+      "duration_minutes": 45,
       "video_url": "https://cdn.example.com/videos/course-video/2026/12/08/a1b2c3.mp4",
       "sort_order": 1,
       "price": "25.50"
@@ -1616,7 +1618,7 @@ HTTP 429 用户名修改冷却中：
 }
 ```
 
-课时按订单 `lesson_ids` 原序返回，仅包含已上传视频的课时。
+课时按 `sort_order` 升序返回，仅包含已上传视频的课时。
 
 **错误响应：**
 

@@ -66,7 +66,9 @@ class CourseVideoLessonItem(BaseModel):
     """已购线上视频课时。"""
 
     lesson_id: int
+    id: int
     title: str
+    duration_minutes: int | None = None
     video_url: str
     sort_order: int
     price: Decimal | None = None

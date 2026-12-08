@@ -142,6 +142,8 @@ async def test_get_purchased_videos_success(auth_client: AsyncClient, seed):
     ]
     assert data["lessons"][0]["video_url"] == "https://cdn.example.com/videos/1.mp4"
     assert data["lessons"][0]["title"] == "第1讲"
+    assert data["lessons"][0]["id"] == seed["lessons"][0].id
+    assert data["lessons"][0]["duration_minutes"] == 30
     assert data["lessons"][1]["price"] == "25.50"
 
 

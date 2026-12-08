@@ -803,7 +803,9 @@ class CourseBookingService:
         lessons = [
             CourseVideoLessonItem(
                 lesson_id=lesson.id,
+                id=lesson.id,
                 title=lesson.title,
+                duration_minutes=lesson.duration_minutes,
                 video_url=lesson.video_url,
                 sort_order=lesson.sort_order,
                 price=lesson.price,

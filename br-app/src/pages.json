@@ -28,7 +28,7 @@
       }
     },
     {
-      "path": "pages/training/course-video-confirm",
+      "path": "pages/training/course-confirm",
       "style": {
         "navigationBarTitleText": "确认订单",
         "navigationStyle": "custom"

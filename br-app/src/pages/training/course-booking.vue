@@ -52,7 +52,23 @@
             <view class="section-bar" />
             <text class="section-title">预约类型</text>
           </view>
-          <view class="type-grid">
+          <view class="type-grid" :class="{ 'type-grid--three': typeCount === 3 }">
+            <view
+              v-if="hasVideoLessons"
+              :class="['type-item', { active: bookingType === 'video' }]"
+              @tap="switchBookingType('video')"
+            >
+              <view class="type-item-header">
+                <text class="type-item-name">线上视频</text>
+                <view :class="['type-radio', { active: bookingType === 'video' }]">
+                  <view v-if="bookingType === 'video'" class="type-radio-dot" />
+                </view>
+              </view>
+              <text class="type-item-desc">按课时购买，随时观看</text>
+              <view class="type-item-price-row">
+                <text class="type-item-price">按课时计费</text>
+              </view>
+            </view>
             <view
               :class="['type-item', { active: bookingType === 'fixed' }]"
               @tap="switchBookingType('fixed')"
@@ -84,22 +100,6 @@
               <view class="type-item-price-row">
                 <text class="type-item-price">¥{{ courseInfo.custom_price }}</text>
                 <text class="type-item-unit">/课时</text>
-              </view>
-            </view>
-            <view
-              v-if="hasVideoLessons"
-              :class="['type-item', { active: bookingType === 'video' }]"
-              @tap="switchBookingType('video')"
-            >
-              <view class="type-item-header">
-                <text class="type-item-name">线上视频</text>
-                <view :class="['type-radio', { active: bookingType === 'video' }]">
-                  <view v-if="bookingType === 'video'" class="type-radio-dot" />
-                </view>
-              </view>
-              <text class="type-item-desc">按课时购买，随时观看</text>
-              <view class="type-item-price-row">
-                <text class="type-item-price">按课时计费</text>
               </view>
             </view>
           </view>
@@ -312,6 +312,10 @@ export default {
 
     hasVideoLessons() {
       return this.lessons.some(lesson => lesson.has_video)
+    },
+
+    typeCount() {
+      return 1 + (Number(this.courseInfo.custom_price) > 0 ? 1 : 0) + (this.hasVideoLessons ? 1 : 0)
     },
 
     scheduleDesc() {
@@ -589,7 +593,7 @@ export default {
         params.push(`start_date=${this.selectedWeekdayDate}`)
         if (this.selectedTimeSlot) params.push(`time_slot=${encodeURIComponent(this.selectedTimeSlot)}`)
       }
-      uni.navigateTo({ url: `/pages/training/course-video-confirm?${params.join('&')}` })
+      uni.navigateTo({ url: `/pages/training/course-confirm?${params.join('&')}` })
     },
 
     onOpenCS() {
@@ -806,6 +810,29 @@ function money(value) {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16rpx;
+}
+
+.type-grid--three {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12rpx;
+}
+
+.type-grid--three .type-item {
+  padding: 16rpx;
+  border-radius: 20rpx;
+}
+
+.type-grid--three .type-item-name {
+  font-size: 22rpx;
+}
+
+.type-grid--three .type-item-desc {
+  font-size: 18rpx;
+  margin-bottom: 8rpx;
+}
+
+.type-grid--three .type-item-price {
+  font-size: 24rpx;
 }
 
 .type-item {

@@ -2,6 +2,7 @@
 change: course-online-video-tutorial
 design-doc: openspec/changes/course-online-video-tutorial/design.md
 base-ref: 622abc234e5ef121d941087cff32cc6ee7f9a846
+archived-with: 2026-12-08-course-online-video-tutorial
 ---
 
 <!-- comet-task-authority: openspec/changes/course-online-video-tutorial/tasks.md -->

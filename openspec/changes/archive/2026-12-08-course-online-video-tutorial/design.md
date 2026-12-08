@@ -2,6 +2,8 @@
 comet_change: course-online-video-tutorial
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-12-08-course-online-video-tutorial
+status: final
 ---
 
 ## Context

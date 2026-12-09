@@ -661,6 +661,10 @@ export default {
         uni.showToast({ title: '请选择上课日期', icon: 'none' })
         return
       }
+      if (this.scheduleType === 'custom' && !this.selectedTimeSlot) {
+        uni.showToast({ title: '请选择上课时段', icon: 'none' })
+        return
+      }
       const params = [
         `course_id=${this.courseId}`,
         `booking_type=${this.bookingType}`,

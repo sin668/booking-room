@@ -571,7 +571,7 @@ export default {
   display: block;
   font-size: 24rpx;
   font-weight: 700;
-  color: $text-primary;
+  color: $text-secondary;
   margin-bottom: 16rpx;
 }
 
@@ -648,7 +648,7 @@ export default {
   display: block;
   font-size: 24rpx;
   font-weight: 700;
-  color: $text-primary;
+  color: $text-secondary;
   margin-bottom: 16rpx;
 }
 

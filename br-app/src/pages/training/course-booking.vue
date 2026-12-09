@@ -678,12 +678,17 @@ function money(value) {
 <style lang="scss" scoped>
 .page {
   background: linear-gradient(180deg, $bg-warm 0, $bg-color 420rpx);
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   position: relative;
 }
 
+/* 滚动容器占满导航栏以外区域，避免整页与 scroll-view 双重滚动 */
 .content {
-  height: 100vh;
+  flex: 1;
+  height: 0;
   padding-bottom: 0;
 }
 
@@ -692,13 +697,13 @@ function money(value) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
   height: 88rpx;
   padding: 0 24rpx;
   padding-top: env(safe-area-inset-top);
   background: $surface;
   border-bottom: 1rpx solid $border-color;
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 50;
 }
 
@@ -1729,7 +1734,6 @@ function money(value) {
   padding: 20rpx 28rpx;
   padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
   box-shadow: $shadow-bottom;
-  backdrop-filter: blur(18rpx);
   z-index: 100;
 }
 

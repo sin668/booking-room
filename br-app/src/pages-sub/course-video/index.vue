@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view class="page" :class="themeClass">
     <view v-if="pageLoading && !items.length" class="state">
       <text class="state-text">加载中...</text>
     </view>

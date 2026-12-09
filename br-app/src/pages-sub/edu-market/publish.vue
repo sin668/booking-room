@@ -570,7 +570,8 @@ export default {
 .section-label {
   display: block;
   font-size: 24rpx;
-  color: $text-muted;
+  font-weight: 700;
+  color: $text-primary;
   margin-bottom: 16rpx;
 }
 
@@ -646,7 +647,8 @@ export default {
 .field-label {
   display: block;
   font-size: 24rpx;
-  color: $text-muted;
+  font-weight: 700;
+  color: $text-primary;
   margin-bottom: 16rpx;
 }
 

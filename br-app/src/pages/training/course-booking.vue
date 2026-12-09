@@ -70,7 +70,7 @@
               </view>
             </view>
             <view
-              v-if="hasFixedSchedule"
+              v-if="canBookFixed"
               :class="['type-item', { active: bookingType === 'fixed' }]"
               @tap="switchBookingType('fixed')"
             >
@@ -325,8 +325,23 @@ export default {
       return this.lessons.some(lesson => lesson.has_video)
     },
 
+    // 固定班课所有课时均已过期（含今天），视为已结课，不再展示该预约类型
+    fixedAllExpired() {
+      if (!this.hasFixedSchedule || !this.lessons.length) return false
+      if (!Object.keys(this.lessonScheduleMap).length) return false
+      const todayStr = this.getTodayStr()
+      return this.lessons.every(lesson => {
+        const lessonDate = this.lessonScheduleMap[lesson.id]
+        return !!lessonDate && lessonDate <= todayStr
+      })
+    },
+
+    canBookFixed() {
+      return this.hasFixedSchedule && !this.fixedAllExpired
+    },
+
     typeCount() {
-      return (this.hasFixedSchedule ? 1 : 0)
+      return (this.canBookFixed ? 1 : 0)
         + (this.hasFixedSchedule && Number(this.courseInfo.custom_price) > 0 ? 1 : 0)
         + (this.hasVideoLessons ? 1 : 0)
     },
@@ -523,6 +538,19 @@ export default {
           if (res.schedule.teacher_id) {
             this.courseInfo.teacher = res.schedule.teacher || this.courseInfo.teacher
           }
+        }
+
+        // 固定班课已结课（全部课时过期）时，自动切换到其他可预约类型
+        if (this.hasFixedSchedule && this.fixedAllExpired) {
+          if (this.hasVideoLessons) {
+            this.bookingType = 'video'
+            this.scheduleType = 'video'
+          } else if (Number(this.courseInfo.custom_price) > 0) {
+            this.bookingType = 'custom'
+            this.scheduleType = 'custom'
+          }
+          this.isFullPackage = false
+          this.selectedLessonIds = []
         }
 
         // 解析老师可排课时间段

@@ -7,7 +7,7 @@
           <view class="settings-dot" />
           <view class="settings-dot" />
         </view>
-        <view class="avatar-wrap" :class="{ 'is-vip': userStore.isVip }" @tap="navigateTo('/pages-sub/settings/index')">
+        <view class="avatar-wrap" :class="{ 'is-vip': userStore.isVip }" @tap="onTapAvatar">
           <view class="avatar">
             <image v-if="userStore.avatar" class="avatar-image" :src="userStore.avatar" mode="aspectFill" />
             <text v-else class="avatar-text">{{ avatarText }}</text>
@@ -291,6 +291,16 @@ export default {
     },
     navigateTo(url) {
       uni.navigateTo({ url })
+    },
+    onTapAvatar() {
+      if (!this.userStore.avatar) {
+        uni.showToast({ title: '暂无头像', icon: 'none' })
+        return
+      }
+      uni.previewImage({
+        urls: [this.userStore.avatar],
+        current: this.userStore.avatar,
+      })
     },
     goToOrders() {
       uni.navigateTo({ url: '/pages-sub/orders/index?currentTab=in_progress' })

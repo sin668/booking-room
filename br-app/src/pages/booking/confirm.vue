@@ -63,11 +63,6 @@
           </view>
         </view>
 
-        <view class="cancel-rule-entry" @tap="cancelFeeRulesVisible = true">
-          <text class="cancel-rule-entry-text">查看取消订单扣费规则</text>
-          <text class="cancel-rule-entry-arrow">››</text>
-        </view>
-
         <!-- Coupon + Points Card -->
         <view class="card benefit-card">
           <view class="payment-option" @tap="openCouponSheet">
@@ -168,6 +163,11 @@
             <text class="total-value">
               <text class="total-symbol">¥</text>{{ payableAmount }}
             </text>
+          </view>
+
+          <view class="cancel-rule-entry" @tap="cancelFeeRulesVisible = true">
+            <text class="cancel-rule-entry-text">查看取消订单扣费规则</text>
+            <text class="cancel-rule-entry-arrow">››</text>
           </view>
         </view>
 
@@ -992,8 +992,9 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: 4rpx;
-  padding: 10rpx 0;
+  margin-top: 20rpx;
+  padding-top: 20rpx;
+  border-top: 2rpx dashed $border-color;
 }
 
 .cancel-rule-entry-text {

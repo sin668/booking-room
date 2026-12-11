@@ -63,6 +63,11 @@
           </view>
         </view>
 
+        <view class="cancel-rule-entry" @tap="cancelFeeRulesVisible = true">
+          <text class="cancel-rule-entry-text">查看取消订单扣费规则</text>
+          <text class="cancel-rule-entry-arrow">››</text>
+        </view>
+
         <!-- Coupon + Points Card -->
         <view class="card benefit-card">
           <view class="payment-option" @tap="openCouponSheet">
@@ -317,6 +322,8 @@
         </scroll-view>
       </view>
     </view>
+
+    <CancelFeeRulesPopup :visible="cancelFeeRulesVisible" @close="cancelFeeRulesVisible = false" />
   </view>
 </template>
 
@@ -339,6 +346,7 @@ import {
 } from '@/constants/wallet'
 import { formatMoney } from '@/utils/formatters'
 import { ensureLogin } from '@/utils/auth'
+import CancelFeeRulesPopup from '@/components/CancelFeeRulesPopup.vue'
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 const ZONE_LABELS = {
@@ -348,6 +356,9 @@ const ZONE_LABELS = {
 }
 
 export default {
+  components: {
+    CancelFeeRulesPopup,
+  },
   data() {
     return {
       // Route params
@@ -370,6 +381,7 @@ export default {
       // UI state
       pageLoading: true,
       submitting: false,
+      cancelFeeRulesVisible: false,
       showSuccess: false,
       availableCoupons: [],
       selectedCouponId: null,
@@ -974,6 +986,25 @@ export default {
 .content {
   height: 100vh;
   padding-bottom: 0;
+}
+
+.cancel-rule-entry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4rpx;
+  padding: 10rpx 0;
+}
+
+.cancel-rule-entry-text {
+  font-size: 25rpx;
+  color: $primary;
+}
+
+.cancel-rule-entry-arrow {
+  margin-left: 4rpx;
+  font-size: 25rpx;
+  color: $primary;
 }
 
 /* Loading */

@@ -287,12 +287,9 @@
       <view class="cancel-dialog" @tap.stop>
         <text class="cancel-dialog-title">取消预约</text>
         <text class="cancel-dialog-message">{{ cancelDialogMessage }}</text>
-        <view class="cancel-rule-card">
-          <text class="cancel-rule-title">取消座位订单阶梯扣费规则</text>
-          <view v-for="(rule, index) in cancelFeeRules" :key="index" class="cancel-rule-item">
-            <text class="cancel-rule-index">{{ index + 1 }}.</text>
-            <text class="cancel-rule-text">{{ rule }}</text>
-          </view>
+        <view class="cancel-rule-link" @tap="cancelFeeRulesVisible = true">
+          <text class="cancel-rule-link-text">查看取消订单扣费规则</text>
+          <text class="cancel-rule-link-arrow">››</text>
         </view>
         <view class="cancel-dialog-actions">
           <view class="cancel-dialog-btn" @tap="closeCancelDialog">取消</view>
@@ -300,12 +297,15 @@
         </view>
       </view>
     </view>
+
+    <CancelFeeRulesPopup :visible="cancelFeeRulesVisible" @close="cancelFeeRulesVisible = false" />
   </view>
 </template>
 
 <script>
 import { cancelBookingOrder, fetchBookingsPage } from '@/services/bookingPageService'
 import { cancelCourseBooking } from '@/api/courseBooking'
+import CancelFeeRulesPopup from '@/components/CancelFeeRulesPopup.vue'
 import { BOOKING_TABS, PAYMENT_STATUS_LABELS, SEAT_ZONE_LABELS } from '@/constants/booking'
 import { ensureLogin } from '@/utils/auth'
 import { formatBookingStatus, formatCourseEndDate, formatCourseSchedule, formatCourseStartDate, formatHourCount, formatMoney } from '@/utils/formatters'
@@ -313,15 +313,11 @@ import { getWindowInfo } from '@/utils/systemInfo'
 
 const PAGE_SIZE = 20
 const SCHEDULE_TRUNCATE_THRESHOLD = 12
-const CANCEL_FEE_RULES = [
-  '距订单开始超过 48 小时取消：不扣费，全额退款',
-  '距订单开始 24 至 48 小时取消：扣除订单金额的 10%',
-  '距订单开始 2 至 24 小时取消：扣除订单金额的 20%',
-  '距订单开始 2 小时以内取消：扣除订单金额的 50%',
-  '订单开始后：不可取消',
-]
 
 export default {
+  components: {
+    CancelFeeRulesPopup,
+  },
   data() {
     return {
       statusBarHeight: 0,
@@ -337,7 +333,7 @@ export default {
       cancelDialogVisible: false,
       cancelDialogOrder: null,
       cancelDialogMessage: '',
-      cancelFeeRules: CANCEL_FEE_RULES,
+      cancelFeeRulesVisible: false,
       expandedScheduleIds: {},
       expandedLessons: {},
     }
@@ -1396,39 +1392,22 @@ export default {
   color: $text-secondary;
 }
 
-.cancel-rule-card {
-  margin-top: 24rpx;
-  padding: 20rpx 24rpx;
-  border-radius: 16rpx;
-  background: $bg-color;
-}
-
-.cancel-rule-title {
-  display: block;
-  font-size: 24rpx;
-  font-weight: 600;
-  color: $text-primary;
-}
-
-.cancel-rule-item {
+.cancel-rule-link {
   display: flex;
-  align-items: flex-start;
-  margin-top: 10rpx;
+  align-items: center;
+  justify-content: center;
+  margin-top: 20rpx;
 }
 
-.cancel-rule-index {
-  flex-shrink: 0;
-  width: 32rpx;
-  font-size: 24rpx;
-  line-height: 1.7;
-  color: $text-secondary;
+.cancel-rule-link-text {
+  font-size: 25rpx;
+  color: $primary;
 }
 
-.cancel-rule-text {
-  flex: 1;
-  font-size: 24rpx;
-  line-height: 1.7;
-  color: $text-secondary;
+.cancel-rule-link-arrow {
+  margin-left: 4rpx;
+  font-size: 25rpx;
+  color: $primary;
 }
 
 .cancel-dialog-actions {

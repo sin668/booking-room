@@ -281,6 +281,25 @@
       <!-- Bottom spacing for tab bar -->
       <view style="height: 120rpx;" />
     </scroll-view>
+
+    <!-- 座位订单取消确认弹窗 -->
+    <view v-if="cancelDialogVisible" class="cancel-dialog-mask" @tap="closeCancelDialog">
+      <view class="cancel-dialog" @tap.stop>
+        <text class="cancel-dialog-title">取消预约</text>
+        <text class="cancel-dialog-message">{{ cancelDialogMessage }}</text>
+        <view class="cancel-rule-card">
+          <text class="cancel-rule-title">取消座位订单阶梯扣费规则</text>
+          <view v-for="(rule, index) in cancelFeeRules" :key="index" class="cancel-rule-item">
+            <text class="cancel-rule-index">{{ index + 1 }}.</text>
+            <text class="cancel-rule-text">{{ rule }}</text>
+          </view>
+        </view>
+        <view class="cancel-dialog-actions">
+          <view class="cancel-dialog-btn" @tap="closeCancelDialog">取消</view>
+          <view class="cancel-dialog-btn cancel-dialog-confirm" @tap="confirmCancelDialog">取消预约</view>
+        </view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -294,6 +313,13 @@ import { getWindowInfo } from '@/utils/systemInfo'
 
 const PAGE_SIZE = 20
 const SCHEDULE_TRUNCATE_THRESHOLD = 12
+const CANCEL_FEE_RULES = [
+  '距订单开始超过 48 小时取消：不扣费，全额退款',
+  '距订单开始 24 至 48 小时取消：扣除订单金额的 10%',
+  '距订单开始 2 至 24 小时取消：扣除订单金额的 20%',
+  '距订单开始 2 小时以内取消：扣除订单金额的 50%',
+  '订单开始后：不可取消',
+]
 
 export default {
   data() {
@@ -308,6 +334,10 @@ export default {
       refreshing: false,
       hasMore: true,
       cancellingOrderId: null,
+      cancelDialogVisible: false,
+      cancelDialogOrder: null,
+      cancelDialogMessage: '',
+      cancelFeeRules: CANCEL_FEE_RULES,
       expandedScheduleIds: {},
       expandedLessons: {},
     }
@@ -526,17 +556,41 @@ export default {
         : penaltyAmount > 0
           ? `取消后将扣款¥${this.formatMoney(penaltyValue)}，剩余退款将退回钱包，是否继续？`
           : '取消后退款将退回钱包，是否继续？'
-      uni.showModal({
-        title: '取消预约',
-        content,
-        confirmText: '取消预约',
-        confirmColor: '#FF6B6B',
-        success: (res) => {
-          if (res.confirm) {
-            this.handleCancelBooking(order)
-          }
-        },
-      })
+
+      if (this.isCourseBooking(order)) {
+        uni.showModal({
+          title: '取消预约',
+          content,
+          confirmText: '取消预约',
+          confirmColor: '#FF6B6B',
+          success: (res) => {
+            if (res.confirm) {
+              this.handleCancelBooking(order)
+            }
+          },
+        })
+        return
+      }
+
+      this.cancelDialogOrder = order
+      this.cancelDialogMessage = penaltyAmount > 0
+        ? `取消后将扣款¥${this.formatMoney(penaltyValue)}，剩余退款将退回钱包。`
+        : '取消后退款将退回钱包。'
+      this.cancelDialogVisible = true
+    },
+
+    closeCancelDialog() {
+      this.cancelDialogVisible = false
+      this.cancelDialogOrder = null
+    },
+
+    confirmCancelDialog() {
+      const order = this.cancelDialogOrder
+      this.cancelDialogVisible = false
+      this.cancelDialogOrder = null
+      if (order) {
+        this.handleCancelBooking(order)
+      }
     },
 
     async handleCancelBooking(order) {
@@ -1300,5 +1354,105 @@ export default {
 .load-more-text {
   font-size: 24rpx;
   color: $text-muted;
+}
+
+/* Cancel dialog */
+.cancel-dialog-mask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 64rpx;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.cancel-dialog {
+  width: 100%;
+  padding: 40rpx 36rpx 0;
+  box-sizing: border-box;
+  background: $surface;
+  border-radius: 28rpx;
+}
+
+.cancel-dialog-title {
+  display: block;
+  text-align: center;
+  font-size: 34rpx;
+  font-weight: 700;
+  color: $text-primary;
+}
+
+.cancel-dialog-message {
+  display: block;
+  margin-top: 24rpx;
+  text-align: center;
+  font-size: 28rpx;
+  line-height: 1.7;
+  color: $text-secondary;
+}
+
+.cancel-rule-card {
+  margin-top: 24rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 16rpx;
+  background: $bg-color;
+}
+
+.cancel-rule-title {
+  display: block;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: $text-primary;
+}
+
+.cancel-rule-item {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 10rpx;
+}
+
+.cancel-rule-index {
+  flex-shrink: 0;
+  width: 32rpx;
+  font-size: 24rpx;
+  line-height: 1.7;
+  color: $text-secondary;
+}
+
+.cancel-rule-text {
+  flex: 1;
+  font-size: 24rpx;
+  line-height: 1.7;
+  color: $text-secondary;
+}
+
+.cancel-dialog-actions {
+  display: flex;
+  margin: 32rpx -36rpx 0;
+  border-top: 1rpx solid $border-color;
+}
+
+.cancel-dialog-btn {
+  flex: 1;
+  height: 96rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30rpx;
+  color: $text-primary;
+}
+
+.cancel-dialog-btn + .cancel-dialog-btn {
+  border-left: 1rpx solid $border-color;
+}
+
+.cancel-dialog-confirm {
+  color: $danger;
+  font-weight: 600;
 }
 </style>

@@ -129,6 +129,10 @@
           "style": { "navigationStyle": "custom" }
         },
         {
+          "path": "agreement/index",
+          "style": { "navigationBarTitleText": "用户协议", "navigationStyle": "custom" }
+        },
+        {
           "path": "notifications/index",
           "style": { "navigationStyle": "custom" }
         },

@@ -623,8 +623,9 @@ function goHome() {
 
 // ===== 用户协议 =====
 function openAgreement(type) {
-  // TODO: 跳转协议页面
-  showToast(type === 'service' ? '用户服务协议' : '隐私政策')
+  uni.navigateTo({
+    url: `/pages-sub/agreement/index?type=${type === 'privacy' ? 'privacy' : 'service'}`,
+  })
 }
 </script>
 

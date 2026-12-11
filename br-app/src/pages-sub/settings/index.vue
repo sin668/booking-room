@@ -168,12 +168,12 @@
           <text class="row-label">当前版本</text>
           <text class="row-value muted">v2.1.0</text>
         </view>
-        <view class="icon-row press-effect" @tap="showUnsupported('用户协议暂未开放')">
+        <view class="icon-row press-effect" @tap="openAgreement('service')">
           <view class="row-icon gray-soft"><text class="row-icon-text">协</text></view>
           <text class="row-label">用户协议</text>
           <text class="chevron">›</text>
         </view>
-        <view class="icon-row press-effect" @tap="showUnsupported('隐私政策暂未开放')">
+        <view class="icon-row press-effect" @tap="openAgreement('privacy')">
           <view class="row-icon gray-soft"><text class="row-icon-text">盾</text></view>
           <text class="row-label">隐私政策</text>
           <text class="chevron">›</text>
@@ -684,6 +684,9 @@ export default {
     },
     showUnsupported(title) {
       this.showToast(title)
+    },
+    openAgreement(type) {
+      uni.navigateTo({ url: `/pages-sub/agreement/index?type=${type}` })
     },
     chooseAvatarImage() {
       return new Promise((resolve, reject) => {

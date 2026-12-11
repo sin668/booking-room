@@ -164,11 +164,6 @@
               <text class="total-symbol">¥</text>{{ payableAmount }}
             </text>
           </view>
-
-          <view class="cancel-rule-entry" @tap="cancelFeeRulesVisible = true">
-            <text class="cancel-rule-entry-text">查看取消订单扣费规则</text>
-            <text class="cancel-rule-entry-arrow">››</text>
-          </view>
         </view>
 
         <!-- Bottom spacing for fixed bar -->
@@ -179,10 +174,16 @@
     <!-- Fixed bottom bar -->
     <view v-if="!pageLoading" class="bottom-bar">
       <view class="bottom-left">
-        <text class="bottom-total-label">合计</text>
-        <text class="bottom-total-price">
-          <text class="bottom-total-symbol">¥</text>{{ payableAmount }}
-        </text>
+        <view class="bottom-total-row">
+          <text class="bottom-total-label">合计</text>
+          <text class="bottom-total-price">
+            <text class="bottom-total-symbol">¥</text>{{ payableAmount }}
+          </text>
+        </view>
+        <view class="cancel-rule-entry" @tap="cancelFeeRulesVisible = true">
+          <text class="cancel-rule-entry-text">查看取消订单扣费规则</text>
+          <text class="cancel-rule-entry-arrow">››</text>
+        </view>
       </view>
       <view :class="['btn-pay', { disabled: submitting }]" @tap="onPay">
         <view v-if="submitting" class="spinner" />
@@ -991,20 +992,17 @@ export default {
 .cancel-rule-entry {
   display: flex;
   align-items: center;
-  justify-content: center;
-  margin-top: 20rpx;
-  padding-top: 20rpx;
-  border-top: 2rpx dashed $border-color;
+  margin-top: 2rpx;
 }
 
 .cancel-rule-entry-text {
-  font-size: 25rpx;
+  font-size: 22rpx;
   color: $primary;
 }
 
 .cancel-rule-entry-arrow {
   margin-left: 4rpx;
-  font-size: 25rpx;
+  font-size: 22rpx;
   color: $primary;
 }
 
@@ -1629,6 +1627,12 @@ export default {
 }
 
 .bottom-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.bottom-total-row {
   display: flex;
   align-items: baseline;
   gap: 8rpx;
